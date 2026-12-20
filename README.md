@@ -9,7 +9,9 @@ normalisations that keep coming up in practice: linear scaling between
 ranges (extrapolating or clamped), z-scores, soft clamps (sigmoid, tanh,
 softsign, arctan), logarithmic scaling, robust/winsorised/rank/quantile
 normalisation, L1/L2/max-abs/decimal scaling, softmax, Box-Cox and
-Yeo-Johnson power transforms, and batch/layer normalisation. Every
+Yeo-Johnson power transforms, batch/layer normalisation, fitted
+scalers, streaming statistics, grouped/matrix normalisation and
+configurable variants (parameters, `NaN` policies, execution). Every
 method has an explicit, tested contract for the awkward inputs (degenerate ranges, infinities, `NaN`), so nothing
 silently clamps, divides by zero, or invents a value.
 
@@ -41,6 +43,10 @@ Normalisation.scaleFrom0To100(number: 90, measureRange: 80...100) // 50
 | Straighten a skewed distribution | `boxCoxNormalised` / `yeoJohnsonNormalised` | Power transform (Yeo-Johnson allows ≤ 0) |
 | ML rows / feature columns | `layerNormalised` / `batchNormalised` | Per-row / per-column mean-variance norm |
 | A large dataset (≳ 100k elements), fast | `parallel…` variants | Same contracts, computed across threads |
+| Fit on training data, apply to new data | `MinMaxScaler` / `StandardScaler` / `RobustScaler` / `MaxAbsScaler` | Training statistics, with `inverseTransform` |
+| Data arrives as a stream | `OnlineStatistics` / `ExponentialMovingAverage` / `StreamingQuantile` | Constant memory, mergeable shards |
+| Each group/column separately | `minMaxNormalisedByGroup` / `…Columns` | Per-group statistics, order preserved |
+| Missing values in the data | `nanPolicy: .ignore / .imputeMean / .imputeMedian` | Explicit, never silent |
 
 ```mermaid
 flowchart TD
@@ -223,6 +229,100 @@ Normalisation.boxCoxNormalised([1, 4, 9], lambda: 0.5)   // [0, 2, 4]
 Normalisation.yeoJohnson(number: -3, lambda: 2)          // ≈ -1.386
 Normalisation.layerNormalised([[1, 3], [3, 5]], epsilon: 0) // [[-1, 1], [-1, 1]]
 Normalisation.batchNormalised([[1, 3], [3, 5]], epsilon: 0) // [[-1, -1], [1, 1]]
+```
+
+## Configuration and variants
+
+Most methods take the knob that practice actually turns:
+
+![sigmoid with different steepness and centre](docs/assets/configured-sigmoid.svg)
+
+```swift
+// Steeper/shifted sigmoid; temperature sharpens or flattens softmax.
+Normalisation.sigmoid(number: 6, steepness: 3, center: 5)   // ≈ 0.953
+Normalisation.softmax([1, 2, 3], temperature: 0.5)          // sharper than temperature 1
+Normalisation.softmax([1, 2, 3], temperature: 2)            // flatter
+
+// Population (default) or sample standard deviation.
+Normalisation.zScoreNormalised(values, dispersion: .sample)
+
+// Robust scale from any quantiles, or median/MAD instead of median/IQR.
+Normalisation.robustNormalised(values, lowerQuantile: 0.1, upperQuantile: 0.9)
+Normalisation.madNormalised(values)
+
+// Let the data choose the power-transform lambda (profile likelihood).
+let (transformed, lambda) = Normalisation.boxCoxAutoNormalised(positiveValues)
+let (alsoTransformed, yjLambda) = Normalisation.yeoJohnsonAutoNormalised(values)
+```
+
+Statistics helpers (`mean`, `median`, `variance`, `standardDeviation`,
+`interquartileRange`, `medianAbsoluteDeviation`, `trimmedMean`,
+`midrange`) are public, and the remaining textbook variants are here
+too: `lpNormalised(_:p:)` for any `p` (`.infinity` is max-abs),
+`rmsNormalised`, `meanCentred`, `paretoScaled`, `vastScaled`,
+`rangeScaled` and `signedPower`.
+
+### Missing values
+
+Collection methods propagate `NaN` by default — one missing value
+poisons the statistics, honestly. When that is not what you want, say
+so explicitly; infinities still poison every policy:
+
+```swift
+Normalisation.minMaxNormalised([0, 5, .nan, 10], nanPolicy: .ignore)       // [0, 0.5, nan, 1]
+Normalisation.minMaxNormalised([0, 5, .nan, 10], nanPolicy: .imputeMean)   // [0, 0.5, 0.5, 1]
+Normalisation.minMaxNormalised([0, 5, .nan, 10], nanPolicy: .imputeMedian) // [0, 0.5, 0.5, 1]
+Normalisation.imputed([1, .nan, 3], policy: .imputeMean)                   // [1, 2, 3]
+```
+
+### Fit once, transform many times
+
+Fitted scalers remember the training statistics and apply them to new
+data (extrapolating, like `scale`), with an inverse. Fitting degenerate
+data fails with `nil` instead of inventing statistics:
+
+```swift
+let scaler = MinMaxScaler(fitting: [80, 100])!   // also StandardScaler,
+scaler.transform(90)                             // RobustScaler, MaxAbsScaler
+scaler.transform(110)                            // 1.5 — honestly above range
+scaler.inverseTransform(0.5)                     // 90
+```
+
+### Streaming, groups and matrices
+
+```swift
+var stats = OnlineStatistics()          // Welford: count/mean/variance/
+stats.update([2, 4, 4, 4, 5, 5, 7, 9])  // min/max in constant memory;
+stats.zScore(9)                         // 2 — shards merge with merged(with:)
+
+var ema = ExponentialMovingAverage(alpha: 0.5)!
+ema.update(10); ema.update(20)          // 15
+
+var median = StreamingQuantile(probability: 0.5)!  // P² algorithm,
+for value in stream { median.update(value) }       // no stored samples
+median.estimate
+
+// Per group, per row, per column — order preserved.
+Normalisation.minMaxNormalisedByGroup([0, 10, 100, 200], by: ["a", "a", "b", "b"]) // [0, 1, 0, 1]
+Normalisation.zScoreNormalisedColumns([[1, 10], [3, 20]])                          // [[-1, -1], [1, 1]]
+Normalisation.normaliseRows(rows, using: Normalisation.robustNormalised)
+```
+
+### Inverses, in-place, Float/SIMD, execution
+
+`inverseScale`, `inverseZScore`, `logit`/`inverseSigmoid`,
+`inverseBoxCox`, `inverseYeoJohnson`, `inverseSoftsign` and
+`inverseTanh` undo their transforms. In-place variants
+(`minMaxNormaliseInPlace(&values)`, `zScore…`, `robust…`, `l1…`,
+`l2…`, `softmaxInPlace`, `sigmoidInPlace`) reuse the caller's buffer.
+`Float` variants carry a `Float` suffix (`scaleFloat`, `sigmoidFloat`,
+`minMaxNormalisedFloat`, `softmaxFloat`, …) so existing `Double` call
+sites never become ambiguous, and `scale`/`sigmoid` also accept
+`SIMD4<Double>`. Execution is configurable where it matters:
+
+```swift
+Normalisation.sigmoid(bigDataset, execution: .parallel(workers: 8, threshold: 50_000))
+Normalisation.minMaxNormalised(values, execution: .serial)
 ```
 
 ## Performance: large collections, many threads

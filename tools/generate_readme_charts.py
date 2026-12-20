@@ -373,6 +373,22 @@ def power_transforms():
     chart.save("power-transforms.svg")
 
 
+def configured_sigmoid():
+    chart = Chart(640, 360, (-6, 6), (-0.05, 1.05),
+                  "input", "sigmoid",
+                  [-6, -3, 0, 3, 6], [0, 0.5, 1],
+                  "Sigmoid steepness and centre are configuration")
+    chart.series(sampled(lambda x: sigmoid(0.5 * x), -6, 6, steps=240),
+                 GREEN, "steepness 0.5, centre 0 (gentle)")
+    chart.series(sampled(sigmoid, -6, 6, steps=240),
+                 BLUE, "steepness 1, centre 0 (default)")
+    chart.series(sampled(lambda x: sigmoid(3 * x), -6, 6, steps=240),
+                 ORANGE, "steepness 3, centre 0 (sharp)")
+    chart.series(sampled(lambda x: sigmoid(x - 2), -6, 6, steps=240),
+                 PURPLE, "steepness 1, centre 2 (shifted)", dashed=True)
+    chart.save("configured-sigmoid.svg")
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     linear_vs_clamped()
@@ -382,3 +398,4 @@ if __name__ == "__main__":
     soft_clamps()
     robust_outlier()
     power_transforms()
+    configured_sigmoid()
