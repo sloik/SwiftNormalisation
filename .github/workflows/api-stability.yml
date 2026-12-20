@@ -2,7 +2,7 @@ name: API stability
 on: [push, pull_request]
 jobs:
   api:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
       - name: Regenerate API index and check it is committed
