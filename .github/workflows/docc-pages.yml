@@ -1,0 +1,36 @@
+name: DocC to GitHub Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  docs:
+    runs-on: macos-26
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build DocC archive
+        run: |
+          xcodebuild docbuild \
+            -scheme SwiftNormalisation \
+            -destination 'generic/platform=macOS' \
+            -derivedDataPath /tmp/derived
+          ARCHIVE=$(find /tmp/derived -name 'SwiftNormalisation.doccarchive' | head -1)
+          "$(xcrun --find docc)" process-archive transform-for-static-hosting \
+            "$ARCHIVE" \
+            --output-path /tmp/site \
+            --hosting-base-path SwiftNormalisation
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: /tmp/site
+      - id: deploy
+        uses: actions/deploy-pages@v4
