@@ -69,13 +69,13 @@ Every public declaration in the library, generated from source by `tools/generat
 - `public func transform(_ number: Double) -> Double`  
   `Sources/SwiftNormalisation/DomainNormalisations.swift:359`
 - `public func transform(_ values: [Double]) -> [Double] { values.map(transform) }`  
-  `Sources/SwiftNormalisation/DomainNormalisations.swift:371`
+  `Sources/SwiftNormalisation/DomainNormalisations.swift:375`
 - `public func transformToNormal(_ number: Double) -> Double`  
-  `Sources/SwiftNormalisation/DomainNormalisations.swift:374`
+  `Sources/SwiftNormalisation/DomainNormalisations.swift:378`
 - `public func inverseTransform(_ probability: Double) -> Double`  
-  `Sources/SwiftNormalisation/DomainNormalisations.swift:380`
-- `public func inverseTransform(_ probabilities: [Double]) -> [Double]`  
   `Sources/SwiftNormalisation/DomainNormalisations.swift:384`
+- `public func inverseTransform(_ probabilities: [Double]) -> [Double]`  
+  `Sources/SwiftNormalisation/DomainNormalisations.swift:388`
 
 ## MemoryAwareNormalisations.swift
 
