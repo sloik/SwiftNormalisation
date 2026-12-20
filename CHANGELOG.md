@@ -1,12 +1,11 @@
 # Changelog
 
-## Unreleased (proposed 2.0.0)
+## 1.1.0 — 2026-12-20
 
-Everything since `1.0.0` (2023). A major bump is proposed because the
-edge-case contract changed behaviour (below) alongside a large API
-expansion; if that change is treated as a bug fix, `1.1.0` also fits.
+Everything since `1.0.0` (2023): a large API expansion, with the
+edge-case contract clarified and fixed (below).
 
-### Changed (breaking)
+### Changed
 
 - Degenerate measure range (`minMeasure == maxMeasure`) now always
   gives `NaN`, instead of `NaN`/`±inf` depending on the input position.
