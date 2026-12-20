@@ -1,0 +1,234 @@
+#!/usr/bin/env python3
+"""Generate the SVG charts embedded in README.md.
+
+The curves are computed from the same formulas the library implements, so
+the pictures cannot drift from the code. Run from the repository root:
+
+    python3 tools/generate_readme_charts.py
+"""
+
+import math
+import os
+
+OUT = os.path.join(os.path.dirname(__file__), "..", "docs", "assets")
+
+# Palette chosen to stay legible on GitHub's light and dark themes:
+# transparent background, mid-grey axes/labels, saturated series colours.
+AXIS = "#8b949e"
+GRID = "#8b949e"
+GRID_OPACITY = "0.25"
+BLUE = "#2f81f7"
+ORANGE = "#f0883e"
+GREEN = "#3fb950"
+PURPLE = "#bc8cff"
+FONT = "font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'"
+
+
+def scale(number, min_measure, max_measure, min_scale, max_scale):
+    return (max_scale - min_scale) * ((number - min_measure) / (max_measure - min_measure)) + min_scale
+
+
+def clamped_scale(number, min_measure, max_measure, min_scale, max_scale):
+    scaled = scale(number, min_measure, max_measure, min_scale, max_scale)
+    return min(max(scaled, min(min_scale, max_scale)), max(min_scale, max_scale))
+
+
+def sigmoid(number):
+    return 1 / (1 + math.exp(-number))
+
+
+def logarithmic_scale(number, min_measure, max_measure, min_scale, max_scale):
+    return scale(math.log(number), math.log(min_measure), math.log(max_measure), min_scale, max_scale)
+
+
+class Chart:
+    """A minimal line chart: axes, gridlines, labelled ticks, legend."""
+
+    def __init__(self, width, height, x_range, y_range, x_label, y_label,
+                 x_ticks, y_ticks, title):
+        self.width, self.height = width, height
+        self.left, self.right = 56, width - 16
+        self.top, self.bottom = 34, height - 44
+        self.x0, self.x1 = x_range
+        self.y0, self.y1 = y_range
+        self.parts = [
+            f"<svg xmlns='http://www.w3.org/2000/svg' width='{width}' height='{height}' "
+            f"viewBox='0 0 {width} {height}' role='img' aria-label='{title}'>",
+            f"<title>{title}</title>",
+            f"<text x='{width / 2}' y='20' text-anchor='middle' font-size='14' "
+            f"font-weight='600' fill='{AXIS}' {FONT}>{title}</text>",
+        ]
+        for tick in y_ticks:
+            y = self.py(tick)
+            self.parts.append(
+                f"<line x1='{self.left}' y1='{y:.1f}' x2='{self.right}' y2='{y:.1f}' "
+                f"stroke='{GRID}' stroke-opacity='{GRID_OPACITY}'/>"
+                f"<text x='{self.left - 6}' y='{y + 4:.1f}' text-anchor='end' "
+                f"font-size='11' fill='{AXIS}' {FONT}>{tick:g}</text>")
+        for tick in x_ticks:
+            x = self.px(tick)
+            self.parts.append(
+                f"<line x1='{x:.1f}' y1='{self.top}' x2='{x:.1f}' y2='{self.bottom}' "
+                f"stroke='{GRID}' stroke-opacity='{GRID_OPACITY}'/>"
+                f"<text x='{x:.1f}' y='{self.bottom + 16}' text-anchor='middle' "
+                f"font-size='11' fill='{AXIS}' {FONT}>{tick:g}</text>")
+        self.parts.append(
+            f"<line x1='{self.left}' y1='{self.bottom}' x2='{self.right}' y2='{self.bottom}' stroke='{AXIS}'/>"
+            f"<line x1='{self.left}' y1='{self.top}' x2='{self.left}' y2='{self.bottom}' stroke='{AXIS}'/>"
+            f"<text x='{(self.left + self.right) / 2}' y='{height - 6}' text-anchor='middle' "
+            f"font-size='12' fill='{AXIS}' {FONT}>{x_label}</text>"
+            f"<text x='14' y='{(self.top + self.bottom) / 2}' text-anchor='middle' font-size='12' "
+            f"fill='{AXIS}' {FONT} transform='rotate(-90 14 {(self.top + self.bottom) / 2})'>{y_label}</text>")
+        self.legend_y = self.top + 6
+
+    def px(self, x):
+        return self.left + (x - self.x0) / (self.x1 - self.x0) * (self.right - self.left)
+
+    def py(self, y):
+        return self.bottom - (y - self.y0) / (self.y1 - self.y0) * (self.bottom - self.top)
+
+    def series(self, points, colour, label, dashed=False):
+        path = " ".join(
+            f"{'M' if i == 0 else 'L'}{self.px(x):.1f},{self.py(y):.1f}"
+            for i, (x, y) in enumerate(points))
+        dash = " stroke-dasharray='5,4'" if dashed else ""
+        self.parts.append(
+            f"<path d='{path}' fill='none' stroke='{colour}' stroke-width='2.5'{dash}/>")
+        lx = self.left + 12
+        self.parts.append(
+            f"<line x1='{lx}' y1='{self.legend_y}' x2='{lx + 22}' y2='{self.legend_y}' "
+            f"stroke='{colour}' stroke-width='2.5'{dash}/>"
+            f"<text x='{lx + 28}' y='{self.legend_y + 4}' font-size='12' "
+            f"fill='{AXIS}' {FONT}>{label}</text>")
+        self.legend_y += 18
+
+    def marker(self, x, y, colour, label):
+        self.parts.append(
+            f"<circle cx='{self.px(x):.1f}' cy='{self.py(y):.1f}' r='4' fill='{colour}'/>"
+            f"<text x='{self.px(x) + 8:.1f}' y='{self.py(y) - 8:.1f}' font-size='11' "
+            f"fill='{AXIS}' {FONT}>{label}</text>")
+
+    def save(self, name):
+        self.parts.append("</svg>")
+        path = os.path.join(OUT, name)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write("\n".join(self.parts) + "\n")
+        print("wrote", os.path.normpath(path))
+
+
+def sampled(function, start, stop, steps=120):
+    return [(start + (stop - start) * i / steps,
+             function(start + (stop - start) * i / steps)) for i in range(steps + 1)]
+
+
+def linear_vs_clamped():
+    chart = Chart(640, 360, (60, 120), (-60, 210),
+                  "input (measure range 80...100)", "scaled to 0...100",
+                  [60, 80, 90, 100, 120], [-50, 0, 50, 100, 150, 200],
+                  "scale extrapolates, clampedScale stops at the bounds")
+    chart.series(sampled(lambda x: scale(x, 80, 100, 0, 100), 60, 120),
+                 BLUE, "scale")
+    chart.series(sampled(lambda x: clamped_scale(x, 80, 100, 0, 100), 60, 120),
+                 ORANGE, "clampedScale", dashed=True)
+    chart.marker(90, 50, BLUE, "90 → 50")
+    chart.marker(110, 150, BLUE, "110 → 150")
+    chart.marker(110, 100, ORANGE, "110 → 100")
+    chart.save("linear-vs-clamped.svg")
+
+
+def sigmoid_and_zscore():
+    chart = Chart(640, 360, (-6, 6), (-3.2, 3.2),
+                  "input", "output",
+                  [-6, -4, -2, 0, 2, 4, 6], [-3, -2, -1, 0, 1, 2, 3],
+                  "sigmoid soft-clamps into (0, 1); zScore is unbounded")
+    chart.series(sampled(lambda x: x / 2, -6, 6), PURPLE,
+                 "zScore (mean 0, sd 2)")
+    chart.series(sampled(sigmoid, -6, 6), GREEN, "sigmoid")
+    chart.marker(0, 0.5, GREEN, "0 → 0.5")
+    chart.save("sigmoid-zscore.svg")
+
+
+def logarithmic_vs_linear():
+    chart = Chart(640, 360, (1, 1000), (0, 1.05),
+                  "input (measure range 1...1000)", "scaled to 0...1",
+                  [1, 250, 500, 750, 1000], [0, 0.25, 0.5, 0.75, 1],
+                  "logarithmicScale: equal ratios, equal steps")
+    chart.series(sampled(lambda x: scale(x, 1, 1000, 0, 1), 1, 1000),
+                 BLUE, "scale (linear)")
+    chart.series(sampled(lambda x: logarithmic_scale(x, 1, 1000, 0, 1), 1, 1000),
+                 ORANGE, "logarithmicScale", dashed=True)
+    for value in (10, 100):
+        chart.marker(value, logarithmic_scale(value, 1, 1000, 0, 1),
+                     ORANGE, f"{value} → {logarithmic_scale(value, 1, 1000, 0, 1):.2f}")
+    chart.save("logarithmic-vs-linear.svg")
+
+
+def collections():
+    values = [10, 20, 30, 60]
+    lowest, highest = min(values), max(values)
+    min_max = [scale(v, lowest, highest, 0, 1) for v in values]
+    mean = sum(values) / len(values)
+    sd = math.sqrt(sum((v - mean) ** 2 for v in values) / len(values))
+    z_scores = [(v - mean) / sd for v in values]
+
+    width, height = 640, 360
+    left, right, top, bottom = 56, width - 16, 34, height - 44
+    y0, y1 = -1.6, 2.1
+
+    def py(y):
+        return bottom - (y - y0) / (y1 - y0) * (bottom - top)
+
+    parts = [
+        f"<svg xmlns='http://www.w3.org/2000/svg' width='{width}' height='{height}' "
+        f"viewBox='0 0 {width} {height}' role='img' "
+        f"aria-label='minMaxNormalised and zScoreNormalised of [10, 20, 30, 60]'>",
+        "<title>minMaxNormalised and zScoreNormalised of [10, 20, 30, 60]</title>",
+        f"<text x='{width / 2}' y='20' text-anchor='middle' font-size='14' "
+        f"font-weight='600' fill='{AXIS}' {FONT}>"
+        "One collection, two normalisations: [10, 20, 30, 60]</text>",
+    ]
+    for tick in (-1, -0.5, 0, 0.5, 1, 1.5, 2):
+        parts.append(
+            f"<line x1='{left}' y1='{py(tick):.1f}' x2='{right}' y2='{py(tick):.1f}' "
+            f"stroke='{GRID}' stroke-opacity='{GRID_OPACITY}'/>"
+            f"<text x='{left - 6}' y='{py(tick) + 4:.1f}' text-anchor='end' "
+            f"font-size='11' fill='{AXIS}' {FONT}>{tick:g}</text>")
+    parts.append(
+        f"<line x1='{left + 12}' y1='{top + 6}' x2='{left + 34}' y2='{top + 6}' "
+        f"stroke='{BLUE}' stroke-width='10'/>"
+        f"<text x='{left + 40}' y='{top + 10}' font-size='12' fill='{AXIS}' {FONT}>minMaxNormalised</text>"
+        f"<line x1='{left + 12}' y1='{top + 24}' x2='{left + 34}' y2='{top + 24}' "
+        f"stroke='{PURPLE}' stroke-width='10'/>"
+        f"<text x='{left + 40}' y='{top + 28}' font-size='12' fill='{AXIS}' {FONT}>zScoreNormalised</text>")
+    group_width = (right - left) / len(values)
+    bar_width = 34
+    for i, (value, mm, zs) in enumerate(zip(values, min_max, z_scores)):
+        centre = left + group_width * (i + 0.5)
+        for offset, result, colour in ((-bar_width - 3, mm, BLUE), (3, zs, PURPLE)):
+            x = centre + offset
+            y_top, y_zero = py(max(result, 0)), py(0)
+            parts.append(
+                f"<rect x='{x:.1f}' y='{y_top:.1f}' width='{bar_width}' "
+                f"height='{abs(py(result) - y_zero):.1f}' fill='{colour}'/>"
+                f"<text x='{x + bar_width / 2:.1f}' y='{py(result) - 6 if result >= 0 else py(result) + 16:.1f}' "
+                f"text-anchor='middle' font-size='11' fill='{AXIS}' {FONT}>{result:.2f}</text>")
+        parts.append(
+            f"<text x='{centre:.1f}' y='{bottom + 16}' text-anchor='middle' "
+            f"font-size='12' fill='{AXIS}' {FONT}>{value}</text>")
+    parts.append(
+        f"<line x1='{left}' y1='{py(0):.1f}' x2='{right}' y2='{py(0):.1f}' stroke='{AXIS}'/>"
+        f"<text x='{(left + right) / 2}' y='{height - 6}' text-anchor='middle' "
+        f"font-size='12' fill='{AXIS}' {FONT}>original value</text>"
+        "</svg>")
+    path = os.path.join(OUT, "collections.svg")
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write("\n".join(parts) + "\n")
+    print("wrote", os.path.normpath(path))
+
+
+if __name__ == "__main__":
+    os.makedirs(OUT, exist_ok=True)
+    linear_vs_clamped()
+    sigmoid_and_zscore()
+    logarithmic_vs_linear()
+    collections()
