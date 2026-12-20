@@ -9,7 +9,7 @@ concurrency:
 jobs:
   linux:
     runs-on: ubuntu-24.04
-    container: swift:6.2
+    container: swift:6.4
     steps:
       - uses: actions/checkout@v7
       - run: swift build
