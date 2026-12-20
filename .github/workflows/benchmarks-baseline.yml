@@ -8,7 +8,7 @@ jobs:
     container: swift:6.4
     steps:
       - uses: actions/checkout@v7
-      - run: swiftc -O tools/benchmark/main.swift -o /tmp/bench && /tmp/bench --json > results.json
+      - run: swiftc -O Sources/SwiftNormalisation/*.swift tools/benchmark/main.swift -o /tmp/bench && /tmp/bench --json > results.json
       - uses: actions/upload-artifact@v4
         with: {name: benchmark-results, path: results.json}
       # Baseline was measured on a different machine; treat this as

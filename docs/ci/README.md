@@ -3,6 +3,11 @@
 Muse's GitHub app has no `workflows` permission, so these files are
 proposals: copy them into `.github/workflows/` to activate.
 
+**Status (2026-12-20): all of these are active.** The copies in
+`.github/workflows/` are authoritative and have diverged (CI fixes in
+#47, trigger/concurrency changes and the benchmark compile fix for
+#49, Renovate version bumps). Edit those, not these.
+
 - `linux.yml` — build + test on Ubuntu (Swift 6.2 container), the
   Linux counterpart of the macOS job. Verified locally on
   Ubuntu 24.04 / Swift 6.2.
