@@ -216,6 +216,7 @@ final class MemoryAwareTests: XCTestCase {
             for index in chunk.indices { chunk[index] += 1 }
         }
         XCTAssertEqual(Array(first), [2, 3, 4])
+        _ = transformer.process([10, 20, 30, 40]) { _ in } // warm to full chunk
         let capacity = transformer.bufferCapacity
         XCTAssertGreaterThanOrEqual(capacity, 4)
         _ = transformer.process([10, 20, 30, 40]) { chunk in

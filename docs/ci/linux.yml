@@ -1,0 +1,10 @@
+name: Linux build and test
+on: [push, pull_request]
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    container: swift:6.2
+    steps:
+      - uses: actions/checkout@v7
+      - run: swift build
+      - run: swift test

@@ -673,3 +673,5 @@ A TLA+ model of the linear scaling contract lives in `formal/`.
 ## License
 
 Unlicense — public domain, see [LICENSE](LICENSE).
+
+More: [SwiftUI/Combine examples](docs/SWIFTUI-EXAMPLES.md) · [Concurrency](docs/CONCURRENCY.md) · [Proposed CI](docs/ci/README.md)
