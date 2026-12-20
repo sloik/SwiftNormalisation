@@ -458,27 +458,15 @@ final class NormalisationMethodsTests: XCTestCase {
     }
 }
 
-fileprivate let formatter: NumberFormatter = {
-    let form = NumberFormatter()
-
-    form.numberStyle = .decimal
-    form.usesSignificantDigits = false
-    form.roundingMode = .down
-    form.minimumFractionDigits = 2
-    form.maximumFractionDigits = 2
-    form.decimalSeparator = "."
-
-    return form
-}()
-
 fileprivate extension String.StringInterpolation {
 
     mutating func appendInterpolation(max2Trailing number: Double) {
-
-       formatter
-            .string(from: .init(value: number) )
-            .map { formattedNumber in
-                self.appendLiteral( formattedNumber )
-            }
+        // Truncate towards zero to two fraction digits, then format with a
+        // fixed precision. NumberFormatter is not used here: its rounding
+        // and fraction-digit handling differ between Darwin Foundation and
+        // swift-corelibs-foundation on Linux, which made these snapshots
+        // platform-dependent.
+        let truncated = (number * 100).rounded(.towardZero) / 100
+        self.appendLiteral(String(format: "%.2f", truncated))
     }
 }
