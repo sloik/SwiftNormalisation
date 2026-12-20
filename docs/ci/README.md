@@ -13,3 +13,12 @@ proposals: copy them into `.github/workflows/` to activate.
 - `coverage.yml` — `swift test --enable-code-coverage` on Linux and
   an `llvm-cov` summary; optionally upload to Codecov for the badge
   (needs a `CODECOV_TOKEN` secret).
+- `docc-pages.yml` — build DocC and deploy to GitHub Pages
+  (enable Pages with the GitHub Actions source first; see
+  `docs/DOCC-HOSTING.md`).
+- `api-stability.yml` — API index is committed and no public
+  declaration was removed/changed vs `docs/api-baseline.txt`.
+- `matrix.yml` — Linux Swift 6.0/6.2 containers plus macOS.
+- `benchmarks-baseline.yml` — weekly benchmark compared against
+  `docs/benchmarks/baseline.json` (smoke alarm until a CI-measured
+  baseline replaces the locally measured one).

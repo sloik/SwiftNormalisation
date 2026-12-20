@@ -1,0 +1,23 @@
+name: Bug report
+description: A method returns something its contract does not promise
+labels: [bug]
+body:
+  - type: textarea
+    id: snippet
+    attributes:
+      label: Minimal reproduction
+      description: Swift snippet plus actual vs expected result.
+      render: swift
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: SwiftNormalisation version / commit
+    validations:
+      required: true
+  - type: input
+    id: toolchain
+    attributes:
+      label: Swift version and platform
+      placeholder: Swift 6.2, Ubuntu 24.04 x86_64

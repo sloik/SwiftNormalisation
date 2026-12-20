@@ -1,0 +1,9 @@
+version: 1
+builder:
+  configs:
+    - platform: ios
+      documentation_targets: [SwiftNormalisation]
+    - platform: macos
+      documentation_targets: [SwiftNormalisation]
+    - platform: linux
+      swift_version: '6.2'

@@ -1,0 +1,13 @@
+name: API stability
+on: [push, pull_request]
+jobs:
+  api:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Regenerate API index and check it is committed
+        run: |
+          python3 tools/generate_api_index.py
+          git diff --exit-code docs/API-INDEX.md
+      - name: No removed/changed public API vs baseline
+        run: python3 tools/check_api_stability.py

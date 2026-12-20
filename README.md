@@ -1,6 +1,9 @@
 # SwiftNormalisation
 
 [![Merge or commit](https://github.com/sloik/SwiftNormalisation/actions/workflows/swift.yml/badge.svg)](https://github.com/sloik/SwiftNormalisation/actions/workflows/swift.yml)
+[![Linux build and test](https://github.com/sloik/SwiftNormalisation/actions/workflows/linux.yml/badge.svg)](https://github.com/sloik/SwiftNormalisation/actions/workflows/linux.yml)
+[![Swift versions](https://img.shields.io/endpoint?url=https%3A%2F%2Fswiftpackageindex.com%2Fapi%2Fpackages%2Fsloik%2FSwiftNormalisation%2Fbadge%3Ftype%3Dswift-versions)](https://swiftpackageindex.com/sloik/SwiftNormalisation)
+[![Platforms](https://img.shields.io/endpoint?url=https%3A%2F%2Fswiftpackageindex.com%2Fapi%2Fpackages%2Fsloik%2FSwiftNormalisation%2Fbadge%3Ftype%3Dplatforms)](https://swiftpackageindex.com/sloik/SwiftNormalisation)
 
 Sometimes data needs to be normalised. Use those functions for that.
 
@@ -674,4 +677,4 @@ A TLA+ model of the linear scaling contract lives in `formal/`.
 
 Unlicense — public domain, see [LICENSE](LICENSE).
 
-More: [SwiftUI/Combine examples](docs/SWIFTUI-EXAMPLES.md) · [Concurrency](docs/CONCURRENCY.md) · [Proposed CI](docs/ci/README.md)
+More: [SwiftUI/Combine examples](docs/SWIFTUI-EXAMPLES.md) · [Playgrounds](Playgrounds/README.md) · [Concurrency](docs/CONCURRENCY.md) · [API stability](docs/API-STABILITY.md) · [DocC hosting](docs/DOCC-HOSTING.md) · [Swift Package Index](docs/SWIFT-PACKAGE-INDEX.md) · [Proposed CI](docs/ci/README.md) · [Contributing](CONTRIBUTING.md)

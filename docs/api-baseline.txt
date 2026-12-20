@@ -1,0 +1,248 @@
+public enum Dispersion: Sendable
+public enum Execution: Sendable
+public enum MemoryStrategy: Sendable, Equatable
+public enum NaNPolicy: Sendable
+public enum Normalisation
+public func inverseTransform(_ number: Double) -> Double
+public func inverseTransform(_ number: Double) -> Double { number * scale }
+public func inverseTransform(_ probabilities: [Double]) -> [Double]
+public func inverseTransform(_ probability: Double) -> Double
+public func inverseTransform(_ values: [Double]) -> [Double] { values.map(inverseTransform) }
+public func merged(with other: OnlineStatistics) -> OnlineStatistics
+public func minMaxNormalised(_ value: Double) -> Double
+public func transform(_ number: Double) -> Double
+public func transform(_ number: Double) -> Double { number / scale }
+public func transform(_ values: [Double]) -> [Double] { values.map(transform) }
+public func transformMinMax( _ values: [Double], execution: Normalisation.Execution = .serial ) -> [Double]
+public func transformMinMax(_ value: Double) -> Double
+public func transformMinMaxInPlace( _ values: inout [Double], execution: Normalisation.Execution = .serial )
+public func transformToNormal(_ number: Double) -> Double
+public func transformZScore( _ values: [Double], execution: Normalisation.Execution = .serial ) -> [Double]
+public func transformZScore(_ value: Double) -> Double
+public func transformZScoreInPlace( _ values: inout [Double], execution: Normalisation.Execution = .serial )
+public func zScore(_ value: Double) -> Double
+public init() {}
+public init?(alpha: Double)
+public init?(chunkSize: Int)
+public init?(fitting values: [Double])
+public init?(fitting values: [Double], dispersion: Normalisation.Dispersion = .population)
+public init?(fitting values: [Double], outputRange: ClosedRange<Double> = 0...1)
+public init?(probability: Double)
+public let alpha: Double
+public let chunkSize: Int
+public let interquartileRange: Double
+public let maximum: Double
+public let mean: Double
+public let median: Double
+public let minimum: Double
+public let outputMaximum: Double
+public let outputMinimum: Double
+public let probability: Double
+public let scale: Double
+public let sortedTrainingValues: [Double]
+public let standardDeviation: Double
+public static func arctanNormalised(number: Double) -> Double
+public static func batchNormalised( _ rows: [[Double]], epsilon: Double = 1e-5, gamma: Double = 1, beta: Double = 0 ) -> [[Double]]
+public static func boxCox(number: Double, lambda: Double) -> Double
+public static func boxCoxAutoNormalised( _ values: [Double] ) -> (values: [Double], lambda: Double)
+public static func boxCoxNormalised(_ values: [Double], lambda: Double) -> [Double]
+public static func clampedScale( number: Double, minMeasure: Double, maxMeasure: Double, minScale: Double, maxScale: Double ) -> Double
+public static func clampedScaleFrom0To1( number: Double, from min: Double, to max: Double ) -> Double
+public static func clampedScaleFrom0To100( number: Double, measureRange: ClosedRange<Double> ) -> Double
+public static func clippedZScoreNormalised(_ values: [Double], limit: Double = 3) -> [Double]
+public static func contrastStretched( _ values: [Double], lowerQuantile: Double = 0.02, upperQuantile: Double = 0.98 ) -> [Double]
+public static func cyclicDifference(from: Double, to: Double, period: Double) -> Double
+public static func decimalScaled(_ values: [Double]) -> [Double]
+public static func empiricalCDF(_ values: [Double], at number: Double) -> Double
+public static func estimatedBoxCoxLambda( _ values: [Double], searchRange: ClosedRange<Double> = -2...2 ) -> Double
+public static func estimatedYeoJohnsonLambda( _ values: [Double], searchRange: ClosedRange<Double> = -2...2 ) -> Double
+public static func forEachChunk( _ values: [Double], chunkSize: Int, _ body: (ArraySlice<Double>) -> Void )
+public static func fusedMinMaxNormaliseInPlace( _ values: inout [Double], execution: Execution = .serial, then transform: @escaping (Double) -> Double )
+public static func fusedMinMaxNormalised( _ values: [Double], execution: Execution = .serial, then transform: @escaping (Double) -> Double ) -> [Double]
+public static func fusedMinMaxSigmoid( _ values: [Double], execution: Execution = .serial ) -> [Double]
+public static func fusedMinMaxSigmoidInPlace( _ values: inout [Double], execution: Execution = .serial )
+public static func fusedZScoreClamped( _ values: [Double], limit: Double = 3, execution: Execution = .serial ) -> [Double]
+public static func fusedZScoreClampedInPlace( _ values: inout [Double], limit: Double = 3, execution: Execution = .serial )
+public static func fusedZScoreNormaliseInPlace( _ values: inout [Double], execution: Execution = .serial, then transform: @escaping (Double) -> Double )
+public static func fusedZScoreNormalised( _ values: [Double], execution: Execution = .serial, then transform: @escaping (Double) -> Double ) -> [Double]
+public static func fusedZScoreSigmoid( _ values: [Double], execution: Execution = .serial ) -> [Double]
+public static func fusedZScoreSigmoidInPlace( _ values: inout [Double], execution: Execution = .serial )
+public static func fusedZScoreTanh( _ values: [Double], execution: Execution = .serial ) -> [Double]
+public static func fusedZScoreTanhInPlace( _ values: inout [Double], execution: Execution = .serial )
+public static func gammaScale( number: Double, from min: Double, to max: Double, gamma: Double ) -> Double
+public static func groupNormalised( _ rows: [[Double]], groups: Int, epsilon: Double = 1e-5, gamma: Double = 1, beta: Double = 0 ) -> [[Double]]
+public static func histogramEqualised(_ values: [Double], levels: Int = 256) -> [Double]
+public static func imputed(_ values: [Double], policy: NaNPolicy) -> [Double]
+public static func indexed(_ values: [Double], baseIndex: Int = 0, base: Double = 100) -> [Double]
+public static func instanceNormalised( _ rows: [[Double]], epsilon: Double = 1e-5, gamma: Double = 1, beta: Double = 0 ) -> [[Double]]
+public static func interquartileRange(_ values: [Double]) -> Double
+public static func inverseBoxCox(number: Double, lambda: Double) -> Double
+public static func inverseScale( number: Double, minMeasure: Double, maxMeasure: Double, minScale: Double, maxScale: Double ) -> Double
+public static func inverseSigmoid(probability: Double) -> Double
+public static func inverseSoftsign(number: Double) -> Double
+public static func inverseTanh(number: Double) -> Double
+public static func inverseYeoJohnson(number: Double, lambda: Double) -> Double
+public static func inverseZScore( number: Double, mean: Double, standardDeviation: Double ) -> Double
+public static func l1NormaliseInPlace( _ values: inout [Double], execution: Execution )
+public static func l1NormaliseInPlace(_ values: inout [Double])
+public static func l1Normalised(_ values: [Double]) -> [Double]
+public static func l2NormaliseInPlace( _ values: inout [Double], execution: Execution )
+public static func l2NormaliseInPlace(_ values: inout [Double])
+public static func l2Normalised(_ values: [Double]) -> [Double]
+public static func layerNormalised( _ rows: [[Double]], epsilon: Double = 1e-5, gamma: Double = 1, beta: Double = 0 ) -> [[Double]]
+public static func linearTransformSIMDInPlace( _ values: inout [Double], offset: Double, factor: Double, execution: Execution = .serial )
+public static func linearTransformSIMDInPlace( _ values: inout [Float], offset: Float, factor: Float, execution: Execution = .serial )
+public static func logSoftmax(_ values: [Double]) -> [Double]
+public static func logSoftmax(_ values: [Double], temperature: Double) -> [Double]
+public static func logarithmicScale( number: Double, minMeasure: Double, maxMeasure: Double, minScale: Double, maxScale: Double ) -> Double
+public static func logistic(number: Double, steepness: Double = 1, center: Double = 0) -> Double
+public static func logit(probability: Double) -> Double
+public static func lpNormalised(_ values: [Double], p: Double) -> [Double]
+public static func madNormalised( _ values: [Double], consistencyConstant: Double = 1.4826 ) -> [Double]
+public static func map( _ values: [Double], execution: Execution, _ transform: @escaping (Double) -> Double ) -> [Double]
+public static func maxAbsNormalised(_ values: [Double]) -> [Double]
+public static func mean(_ values: [Double]) -> Double
+public static func meanCentred(_ values: [Double]) -> [Double]
+public static func median(_ values: [Double]) -> Double
+public static func medianAbsoluteDeviation(_ values: [Double]) -> Double
+public static func midrange(_ values: [Double]) -> Double
+public static func minMaxNormaliseFloatInPlace( _ values: inout [Float], execution: Execution = .serial )
+public static func minMaxNormaliseInPlace( _ values: inout [Double], execution: Execution )
+public static func minMaxNormaliseInPlace(_ values: inout [Double])
+public static func minMaxNormalised( _ values: [Double], memory: MemoryStrategy, execution: Execution = .serial ) -> [Double]
+public static func minMaxNormalised(_ values: [Double]) -> [Double]
+public static func minMaxNormalised(_ values: [Double], execution: Execution) -> [Double]
+public static func minMaxNormalised(_ values: [Double], nanPolicy: NaNPolicy) -> [Double]
+public static func minMaxNormalisedByGroup<Key: Hashable>( _ values: [Double], by keys: [Key] ) -> [Double]
+public static func minMaxNormalisedColumns(_ rows: [[Double]]) -> [[Double]]
+public static func minMaxNormalisedFloat(_ values: [Float]) -> [Float]
+public static func minMaxNormalisedFloatNative( _ values: [Float], execution: Execution = .serial ) -> [Float]
+public static func normalCDF(number: Double, mean: Double = 0, standardDeviation: Double = 1) -> Double
+public static func normaliseByGroup<Key: Hashable>( _ values: [Double], by keys: [Key], using transform: ([Double]) -> [Double] ) -> [Double]
+public static func normaliseColumns( _ rows: [[Double]], using transform: ([Double]) -> [Double] ) -> [[Double]]
+public static func normaliseRows( _ rows: [[Double]], using transform: ([Double]) -> [Double] ) -> [[Double]]
+public static func normalisedAngleDegrees(_ degrees: Double) -> Double
+public static func normalisedAngleRadians(_ radians: Double) -> Double
+public static func parallelArctanNormalised(_ values: [Double], workers: Int = 0) -> [Double]
+public static func parallelBoxCoxNormalised( _ values: [Double], lambda: Double, workers: Int = 0 ) -> [Double]
+public static func parallelDecimalScaled(_ values: [Double], workers: Int = 0) -> [Double]
+public static func parallelL1Normalised(_ values: [Double], workers: Int = 0) -> [Double]
+public static func parallelL2Normalised(_ values: [Double], workers: Int = 0) -> [Double]
+public static func parallelLayerNormalised( _ rows: [[Double]], epsilon: Double = 1e-5, gamma: Double = 1, beta: Double = 0, workers: Int = 0 ) -> [[Double]]
+public static func parallelLogSoftmax(_ values: [Double], workers: Int = 0) -> [Double]
+public static func parallelMaxAbsNormalised(_ values: [Double], workers: Int = 0) -> [Double]
+public static func parallelMinMaxNormalised( _ values: [Double], workers: Int = 0 ) -> [Double]
+public static func parallelRobustNormalised(_ values: [Double], workers: Int = 0) -> [Double]
+public static func parallelSigmoid( _ values: [Double], workers: Int = 0 ) -> [Double]
+public static func parallelSoftmax(_ values: [Double], workers: Int = 0) -> [Double]
+public static func parallelSoftsign(_ values: [Double], workers: Int = 0) -> [Double]
+public static func parallelTanh(_ values: [Double], workers: Int = 0) -> [Double]
+public static func parallelWinsorisedMinMaxNormalised( _ values: [Double], lowerQuantile: Double = 0.05, upperQuantile: Double = 0.95, workers: Int = 0 ) -> [Double]
+public static func parallelYeoJohnsonNormalised( _ values: [Double], lambda: Double, workers: Int = 0 ) -> [Double]
+public static func parallelZScoreNormalised( _ values: [Double], workers: Int = 0 ) -> [Double]
+public static func paretoScaled(_ values: [Double]) -> [Double]
+public static func peakNormalised(_ values: [Double], targetPeak: Double = 1) -> [Double]
+public static func piecewiseLinearScale( number: Double, stops: [(input: Double, output: Double)], clamped: Bool = false ) -> Double
+public static func probabilityNormalised(_ weights: [Double]) -> [Double]
+public static func probit(probability: Double) -> Double
+public static func quantile(_ values: [Double], probability: Double) -> Double
+public static func quantileMapped(_ values: [Double], toReference reference: [Double]) -> [Double]
+public static func quantileNormalisedToNormal(_ values: [Double]) -> [Double]
+public static func quantileNormalisedToUniform(_ values: [Double]) -> [Double]
+public static func rangeScaled(_ values: [Double]) -> [Double]
+public static func rankNormalised(_ values: [Double]) -> [Double]
+public static func rmsNormalised(_ values: [Double]) -> [Double]
+public static func rmsNormalised(_ values: [Double], targetRMS: Double) -> [Double]
+public static func rmsNormalisedRows( _ rows: [[Double]], epsilon: Double = 1e-5, gamma: Double = 1, beta: Double = 0 ) -> [[Double]]
+public static func robustNormaliseInPlace( _ values: inout [Double], execution: Execution )
+public static func robustNormaliseInPlace(_ values: inout [Double])
+public static func robustNormalised( _ values: [Double], lowerQuantile: Double, upperQuantile: Double ) -> [Double]
+public static func robustNormalised(_ values: [Double]) -> [Double]
+public static func robustNormalised(_ values: [Double], nanPolicy: NaNPolicy) -> [Double]
+public static func robustScale( number: Double, median: Double, interquartileRange: Double ) -> Double
+public static func scale( _ numbers: SIMD4<Double>, minMeasure: Double, maxMeasure: Double, minScale: Double, maxScale: Double ) -> SIMD4<Double>
+public static func scale( _ numbers: SIMD8<Float>, minMeasure: Float, maxMeasure: Float, minScale: Float, maxScale: Float ) -> SIMD8<Float>
+public static func scale( number: Double, minMeasure: Double, maxMeasure: Double, minScale: Double, maxScale: Double ) -> Double
+public static func scaleFloat( number: Float, minMeasure: Float, maxMeasure: Float, minScale: Float, maxScale: Float ) -> Float
+public static func scaleFrom0To1( number: Double, from min: Double, to max: Double ) -> Double
+public static func scaleFrom0To100( number: Double, measureRange: ClosedRange<Double> ) -> Double
+public static func scaleToMinus1To1(number: Double, from min: Double, to max: Double) -> Double
+public static func sigmoid(_ numbers: SIMD4<Double>) -> SIMD4<Double>
+public static func sigmoid(_ numbers: SIMD4<Float>) -> SIMD4<Float>
+public static func sigmoid(_ numbers: SIMD8<Float>) -> SIMD8<Float>
+public static func sigmoid(_ values: [Double], execution: Execution) -> [Double]
+public static func sigmoid(number: Double) -> Double
+public static func sigmoid(number: Double, steepness: Double, center: Double = 0) -> Double
+public static func sigmoidFloat(number: Float) -> Float
+public static func sigmoidFloatInPlace( _ values: inout [Float], execution: Execution = .serial )
+public static func sigmoidFloatNative( _ values: [Float], execution: Execution = .serial ) -> [Float]
+public static func sigmoidFloatNative(number: Float) -> Float
+public static func sigmoidInPlace( _ values: inout [Double], execution: Execution )
+public static func sigmoidInPlace(_ values: inout [Double])
+public static func signedAngleDegrees(_ degrees: Double) -> Double
+public static func signedLog1p(number: Double) -> Double
+public static func signedPower(number: Double, exponent: Double) -> Double
+public static func signedPowerNormalised(_ values: [Double], exponent: Double) -> [Double]
+public static func signedSquareRoot(number: Double) -> Double
+public static func smootherstep(number: Double, from min: Double, to max: Double) -> Double
+public static func smoothstep(number: Double, from min: Double, to max: Double) -> Double
+public static func softmax(_ values: [Double]) -> [Double]
+public static func softmax(_ values: [Double], temperature: Double) -> [Double]
+public static func softmaxFloat(_ values: [Float]) -> [Float]
+public static func softmaxFloatInPlace( _ values: inout [Float], execution: Execution = .serial )
+public static func softmaxFloatNative( _ values: [Float], execution: Execution = .serial ) -> [Float]
+public static func softmaxInPlace( _ values: inout [Double], execution: Execution )
+public static func softmaxInPlace(_ values: inout [Double])
+public static func softsign(number: Double) -> Double
+public static func sparsemax(_ values: [Double]) -> [Double]
+public static func standardDeviation( _ values: [Double], dispersion: Dispersion = .population ) -> Double
+public static func tanh(number: Double) -> Double
+public static func transformChunksInPlace( _ values: inout [Double], chunkSize: Int, _ body: (inout ArraySlice<Double>) -> Void )
+public static func trimmedMean(_ values: [Double], trimmingProportion: Double = 0.1) -> Double
+public static func unitVector(_ values: [Double]) -> [Double] { l2Normalised(values) }
+public static func variance(_ values: [Double], dispersion: Dispersion = .population) -> Double
+public static func vastScaled(_ values: [Double]) -> [Double]
+public static func winsorised( _ values: [Double], lowerQuantile: Double = 0.05, upperQuantile: Double = 0.95 ) -> [Double]
+public static func winsorisedMinMaxNormalised( _ values: [Double], lowerQuantile: Double = 0.05, upperQuantile: Double = 0.95 ) -> [Double]
+public static func wrapped(number: Double, period: Double) -> Double
+public static func wrappedToSigned(number: Double, period: Double) -> Double
+public static func yeoJohnson(number: Double, lambda: Double) -> Double
+public static func yeoJohnsonAutoNormalised( _ values: [Double] ) -> (values: [Double], lambda: Double)
+public static func yeoJohnsonNormalised(_ values: [Double], lambda: Double) -> [Double]
+public static func zScore( number: Double, mean: Double, standardDeviation: Double ) -> Double
+public static func zScoreFloat(number: Float, mean: Float, standardDeviation: Float) -> Float
+public static func zScoreNormaliseFloatInPlace( _ values: inout [Float], execution: Execution = .serial )
+public static func zScoreNormaliseInPlace( _ values: inout [Double], execution: Execution )
+public static func zScoreNormaliseInPlace(_ values: inout [Double])
+public static func zScoreNormalised( _ values: [Double], dispersion: Dispersion ) -> [Double]
+public static func zScoreNormalised( _ values: [Double], memory: MemoryStrategy, execution: Execution = .serial ) -> [Double]
+public static func zScoreNormalised( _ values: [Double], nanPolicy: NaNPolicy, dispersion: Dispersion = .population ) -> [Double]
+public static func zScoreNormalised(_ values: [Double]) -> [Double]
+public static func zScoreNormalised(_ values: [Double], execution: Execution) -> [Double]
+public static func zScoreNormalisedByGroup<Key: Hashable>( _ values: [Double], by keys: [Key] ) -> [Double]
+public static func zScoreNormalisedColumns(_ rows: [[Double]]) -> [[Double]]
+public static func zScoreNormalisedFloat(_ values: [Float]) -> [Float]
+public static func zScoreNormalisedFloatNative( _ values: [Float], execution: Execution = .serial ) -> [Float]
+public static let parallelThreshold = 16_384
+public struct ChunkedTransformer
+public struct ExponentialMovingAverage: Sendable, Equatable
+public struct MaxAbsScaler: Sendable, Equatable, Codable
+public struct MinMaxScaler: Sendable, Equatable, Codable
+public struct OnlineStatistics: Sendable, Equatable
+public struct QuantileScaler: Sendable, Equatable, Codable
+public struct RobustScaler: Sendable, Equatable, Codable
+public struct StandardScaler: Sendable, Equatable, Codable
+public struct StreamingNormaliser: Sendable
+public struct StreamingQuantile: Sendable
+public typealias MemoryStrategy = Normalisation.MemoryStrategy
+public var bufferCapacity: Int { buffer.capacity }
+public var count: Int { statistics.count }
+public var estimate: Double
+public var ignoredCount: Int { statistics.ignoredCount }
+public var maximum: Double { statistics.maximum }
+public var mean: Double { statistics.mean }
+public var minimum: Double { statistics.minimum }
+public var sampleVariance: Double
+public var standardDeviation: Double { statistics.standardDeviation }
+public var standardDeviation: Double { variance.squareRoot() }
+public var variance: Double
