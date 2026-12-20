@@ -1,0 +1,13 @@
+name: Benchmarks
+on:
+  schedule: [{cron: '17 3 * * 1'}]
+  workflow_dispatch:
+jobs:
+  bench:
+    runs-on: ubuntu-24.04
+    container: swift:6.2
+    steps:
+      - uses: actions/checkout@v7
+      - run: swiftc -O tools/benchmark/main.swift -o /tmp/bench && /tmp/bench --json > results.json
+      - uses: actions/upload-artifact@v4
+        with: {name: benchmark-results, path: results.json}
