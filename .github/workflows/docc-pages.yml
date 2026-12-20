@@ -29,6 +29,14 @@ jobs:
             "$ARCHIVE" \
             --output-path /tmp/site \
             --hosting-base-path SwiftNormalisation
+          # DocC has no page at the site root (and its root index.html
+          # uses base URL "/"), so send visitors to the module docs.
+          printf '%s\n' \
+            '<!doctype html><meta charset="utf-8"><title>SwiftNormalisation</title>' \
+            '<meta http-equiv="refresh" content="0; url=documentation/swiftnormalisation/">' \
+            '<link rel="canonical" href="documentation/swiftnormalisation/">' \
+            '<a href="documentation/swiftnormalisation/">SwiftNormalisation documentation</a>' \
+            > /tmp/site/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: /tmp/site
