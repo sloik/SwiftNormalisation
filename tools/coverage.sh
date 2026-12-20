@@ -4,8 +4,9 @@ set -eu
 swift test --enable-code-coverage
 BIN=$(swift build --show-bin-path)
 PROF="$BIN/codecov/default.profdata"
-# Test product name differs by build system: SwiftNormalisationPackageTests
-# (native, Swift <= 6.3) or SwiftNormalisationTests (swiftbuild, 6.4+).
+# Test product name varies by toolchain/build system: CI (swift:6.2,
+# native) uses SwiftNormalisationPackageTests; local Swift 6.4.2 on macOS
+# produced SwiftNormalisationTests.
 TESTS=$(find "$BIN" -maxdepth 1 -name 'SwiftNormalisation*Tests.xctest' | head -1)
 if [ -z "$TESTS" ]; then
     echo "coverage.sh: no test product in $BIN" >&2
