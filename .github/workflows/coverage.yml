@@ -1,9 +1,15 @@
 name: Coverage
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   coverage:
     runs-on: ubuntu-24.04
     container: swift:6.2
     steps:
       - uses: actions/checkout@v7
-      - run: tools/coverage.sh
+      - run: sh tools/coverage.sh
