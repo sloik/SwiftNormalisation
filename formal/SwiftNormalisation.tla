@@ -4,7 +4,8 @@
 (* Double is abstracted to EXACT rationals <<num, den>> (den > 0); inputs     *)
 (* are small integers. IEEE-754 rounding, NaN and infinity are out of scope;  *)
 (* the degenerate measure range (min == max) is excluded from every law (in   *)
-(* Swift it yields NaN / inf, see README).                                    *)
+(* Swift it yields NaN, unless the scale range is degenerate too, in which    *)
+(* case the constant scale value wins; see README).                           *)
 EXTENDS Integers
 
 CONSTANTS Lim,     \* integers range over -Lim..Lim

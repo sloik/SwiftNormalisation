@@ -28,10 +28,12 @@ quantified formulas.
 
 ## Findings
 
-None for the exact-arithmetic semantics. Behaviours outside the model, observed with a throwaway
-Swift probe: with `minMeasure == maxMeasure`, `scale` returns `NaN` for `number == minMeasure`
-and `+/-inf` otherwise (the doc-comment promises a value in `minScale...maxScale` only for
-`number` inside the measure range). 200k random double-precision trials showed
+None for the exact-arithmetic semantics. Behaviours outside the model: with
+`minMeasure == maxMeasure`, `scale` returns `NaN` for every `number`, unless the scale range is
+degenerate too (`minScale == maxScale`), in which case that constant wins. This is an explicit
+guard in the Swift code, pinned by the contract tests; the model excludes the degenerate measure
+range from every law, so no law changes. The doc-comment promises a value between the scale
+bounds only for `number` between the measure bounds; outside, the result extrapolates. 200k random double-precision trials showed
 `scale(maxMeasure) == maxScale` exactly and no out-of-range results for in-range inputs, but this
 is a sample, not a proof.
 
