@@ -118,6 +118,177 @@ final class NormalisationScaleNumberTests: XCTestCase {
     }
 }
 
+final class NormalisationContractTests: XCTestCase {
+
+    private let accuracy = 1e-12
+
+    func test_endpointsAndMidpointWithFractionalBounds() {
+        XCTAssertEqual(
+            Normalisation.scale(number: 0.5, minMeasure: 0.5, maxMeasure: 2.5, minScale: -1.5, maxScale: 3.5),
+            -1.5, accuracy: accuracy)
+        XCTAssertEqual(
+            Normalisation.scale(number: 2.5, minMeasure: 0.5, maxMeasure: 2.5, minScale: -1.5, maxScale: 3.5),
+            3.5, accuracy: accuracy)
+        XCTAssertEqual(
+            Normalisation.scale(number: 1.5, minMeasure: 0.5, maxMeasure: 2.5, minScale: -1.5, maxScale: 3.5),
+            1.0, accuracy: accuracy)
+        // A third of the way through a fractional range: not a round number,
+        // so this pins the formula itself, not a formatted snapshot.
+        XCTAssertEqual(
+            Normalisation.scale(number: 1.0 / 3.0, minMeasure: 0, maxMeasure: 1, minScale: 0, maxScale: 1),
+            1.0 / 3.0, accuracy: accuracy)
+        XCTAssertEqual(
+            Normalisation.scale(number: 0.7, minMeasure: -0.2, maxMeasure: 1.1, minScale: 10, maxScale: 20),
+            10 + 10 * (0.9 / 1.3), accuracy: accuracy)
+    }
+
+    func test_identityOnSameRange() {
+        for value in [-2.5, -0.1, 0.0, 0.333, 7.25] {
+            XCTAssertEqual(
+                Normalisation.scale(number: value, minMeasure: -2.5, maxMeasure: 7.25, minScale: -2.5, maxScale: 7.25),
+                value, accuracy: accuracy)
+        }
+    }
+
+    func test_reversedMeasureRange() {
+        // minMeasure > maxMeasure: the mapping runs backwards.
+        XCTAssertEqual(
+            Normalisation.scale(number: 100, minMeasure: 100, maxMeasure: 0, minScale: 0, maxScale: 1),
+            0, accuracy: accuracy)
+        XCTAssertEqual(
+            Normalisation.scale(number: 0, minMeasure: 100, maxMeasure: 0, minScale: 0, maxScale: 1),
+            1, accuracy: accuracy)
+        XCTAssertEqual(
+            Normalisation.scale(number: 25, minMeasure: 100, maxMeasure: 0, minScale: 0, maxScale: 1),
+            0.75, accuracy: accuracy)
+    }
+
+    func test_reversedScaleRange() {
+        XCTAssertEqual(
+            Normalisation.scale(number: 0, minMeasure: 0, maxMeasure: 10, minScale: 100, maxScale: 0),
+            100, accuracy: accuracy)
+        XCTAssertEqual(
+            Normalisation.scale(number: 10, minMeasure: 0, maxMeasure: 10, minScale: 100, maxScale: 0),
+            0, accuracy: accuracy)
+        XCTAssertEqual(
+            Normalisation.scale(number: 2.5, minMeasure: 0, maxMeasure: 10, minScale: 100, maxScale: 0),
+            75, accuracy: accuracy)
+    }
+
+    func test_bothRangesReversed() {
+        XCTAssertEqual(
+            Normalisation.scale(number: 10, minMeasure: 10, maxMeasure: 0, minScale: 100, maxScale: 0),
+            100, accuracy: accuracy)
+        XCTAssertEqual(
+            Normalisation.scale(number: 0, minMeasure: 10, maxMeasure: 0, minScale: 100, maxScale: 0),
+            0, accuracy: accuracy)
+        XCTAssertEqual(
+            Normalisation.scale(number: 2.5, minMeasure: 10, maxMeasure: 0, minScale: 100, maxScale: 0),
+            25, accuracy: accuracy)
+    }
+
+    func test_outOfRangeValuesExtrapolateWithoutClamping() {
+        XCTAssertEqual(
+            Normalisation.scale(number: -10, minMeasure: 0, maxMeasure: 10, minScale: 0, maxScale: 100),
+            -100, accuracy: accuracy)
+        XCTAssertEqual(
+            Normalisation.scale(number: 15, minMeasure: 0, maxMeasure: 10, minScale: 0, maxScale: 100),
+            150, accuracy: accuracy)
+        // Extrapolation follows the orientation of a reversed scale too.
+        XCTAssertEqual(
+            Normalisation.scale(number: 15, minMeasure: 0, maxMeasure: 10, minScale: 100, maxScale: 0),
+            -50, accuracy: accuracy)
+        XCTAssertEqual(
+            Normalisation.scale(number: -10, minMeasure: 0, maxMeasure: 10, minScale: 100, maxScale: 0),
+            200, accuracy: accuracy)
+    }
+
+    func test_degenerateMeasureRangeIsNaN() {
+        for value in [4.0, 5.0, 6.0] {
+            XCTAssertTrue(
+                Normalisation.scale(number: value, minMeasure: 5, maxMeasure: 5, minScale: 0, maxScale: 100).isNaN,
+                "degenerate measure range must give NaN for number \(value), not NaN/inf depending on position")
+        }
+        XCTAssertTrue(Normalisation.scaleFrom0To1(number: 5, from: 5, to: 5).isNaN)
+        XCTAssertTrue(Normalisation.scaleFrom0To100(number: 5, measureRange: 5...5).isNaN)
+        XCTAssertTrue(Normalisation.scaleFrom0To100(number: 6, measureRange: 5...5).isNaN)
+    }
+
+    func test_degenerateScaleRangeIsConstant() {
+        for value in [-100.0, 0.0, 5.0, 100.0] {
+            XCTAssertEqual(
+                Normalisation.scale(number: value, minMeasure: 0, maxMeasure: 10, minScale: 42, maxScale: 42),
+                42, accuracy: accuracy)
+        }
+        // The constant wins even over a degenerate measure range.
+        XCTAssertEqual(
+            Normalisation.scale(number: 5, minMeasure: 5, maxMeasure: 5, minScale: 42, maxScale: 42),
+            42, accuracy: accuracy)
+    }
+
+    func test_scaleFrom0To1() {
+        XCTAssertEqual(Normalisation.scaleFrom0To1(number: 80, from: 80, to: 100), 0, accuracy: accuracy)
+        XCTAssertEqual(Normalisation.scaleFrom0To1(number: 100, from: 80, to: 100), 1, accuracy: accuracy)
+        XCTAssertEqual(Normalisation.scaleFrom0To1(number: 90, from: 80, to: 100), 0.5, accuracy: accuracy)
+        XCTAssertEqual(Normalisation.scaleFrom0To1(number: 85.5, from: 80, to: 100), 0.275, accuracy: accuracy)
+        // No clamping, and reversed bounds reverse the mapping.
+        XCTAssertEqual(Normalisation.scaleFrom0To1(number: 110, from: 80, to: 100), 1.5, accuracy: accuracy)
+        XCTAssertEqual(Normalisation.scaleFrom0To1(number: 70, from: 80, to: 100), -0.5, accuracy: accuracy)
+        XCTAssertEqual(Normalisation.scaleFrom0To1(number: 90, from: 100, to: 80), 0.5, accuracy: accuracy)
+        XCTAssertEqual(Normalisation.scaleFrom0To1(number: 100, from: 100, to: 80), 0, accuracy: accuracy)
+    }
+
+    func test_scaleFrom0To100() {
+        XCTAssertEqual(Normalisation.scaleFrom0To100(number: 80, measureRange: 80...100), 0, accuracy: accuracy)
+        XCTAssertEqual(Normalisation.scaleFrom0To100(number: 100, measureRange: 80...100), 100, accuracy: accuracy)
+        XCTAssertEqual(Normalisation.scaleFrom0To100(number: 90, measureRange: 80...100), 50, accuracy: accuracy)
+        XCTAssertEqual(Normalisation.scaleFrom0To100(number: 85.5, measureRange: 80...100), 27.5, accuracy: accuracy)
+        XCTAssertEqual(Normalisation.scaleFrom0To100(number: 110, measureRange: 80...100), 150, accuracy: accuracy)
+        XCTAssertEqual(Normalisation.scaleFrom0To100(number: 70, measureRange: 80...100), -50, accuracy: accuracy)
+        XCTAssertEqual(
+            Normalisation.scaleFrom0To100(number: 0.25, measureRange: -0.5...1.5),
+            37.5, accuracy: accuracy)
+    }
+
+    func test_helpersAgreeWithScale() {
+        for value in [-20.0, 0.0, 33.3, 80.0, 100.0, 140.0] {
+            XCTAssertEqual(
+                Normalisation.scaleFrom0To100(number: value, measureRange: 80...100),
+                100 * Normalisation.scaleFrom0To1(number: value, from: 80, to: 100),
+                accuracy: accuracy)
+            XCTAssertEqual(
+                Normalisation.scaleFrom0To1(number: value, from: 80, to: 100),
+                Normalisation.scale(number: value, minMeasure: 80, maxMeasure: 100, minScale: 0, maxScale: 1),
+                accuracy: accuracy)
+        }
+    }
+
+    func test_monotonicity() {
+        let inputs = stride(from: -10.0, through: 20.0, by: 0.5)
+        let ascending = inputs.map {
+            Normalisation.scale(number: $0, minMeasure: 0, maxMeasure: 10, minScale: 0, maxScale: 100)
+        }
+        XCTAssertEqual(ascending, ascending.sorted())
+        let descending = inputs.map {
+            Normalisation.scale(number: $0, minMeasure: 0, maxMeasure: 10, minScale: 100, maxScale: 0)
+        }
+        XCTAssertEqual(descending, descending.sorted(by: >))
+    }
+
+    func test_nonFiniteInputsPropagate() {
+        XCTAssertTrue(
+            Normalisation.scale(number: .nan, minMeasure: 0, maxMeasure: 10, minScale: 0, maxScale: 100).isNaN)
+        XCTAssertEqual(
+            Normalisation.scale(number: .infinity, minMeasure: 0, maxMeasure: 10, minScale: 0, maxScale: 100),
+            .infinity)
+        XCTAssertEqual(
+            Normalisation.scale(number: .infinity, minMeasure: 0, maxMeasure: 10, minScale: 100, maxScale: 0),
+            -.infinity)
+        XCTAssertTrue(
+            Normalisation.scale(number: 5, minMeasure: .nan, maxMeasure: 10, minScale: 0, maxScale: 100).isNaN)
+    }
+}
+
 fileprivate let formatter: NumberFormatter = {
     let form = NumberFormatter()
 
