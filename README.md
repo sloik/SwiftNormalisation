@@ -543,7 +543,7 @@ Swift Package Manager — add the package and depend on the
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/sloik/SwiftNormalisation", from: "1.0.0"),
+    .package(url: "https://github.com/sloik/SwiftNormalisation", from: "1.1.0"),
 ],
 targets: [
     .target(
