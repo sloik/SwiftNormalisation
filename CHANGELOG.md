@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.0 — 2026-12-20
 
 ### Added
 - Property-based and fuzz tests (seeded, reproducible), DocC catalog,
@@ -8,9 +8,6 @@
   coverage script, and proposed Linux/benchmark/coverage CI in
   `docs/ci/` (owner installs into `.github/workflows/`).
 
-## 1.2.0 — prepared, not yet released
-
-### Added
 - Rich documentation: worked examples (docs/EXAMPLES.md), measured
   memory-vs-time benchmarks with generated charts and tables
   (docs/BENCHMARKS.md), precise agent contracts (docs/AGENT-GUIDE.md,
