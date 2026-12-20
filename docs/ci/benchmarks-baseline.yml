@@ -1,0 +1,19 @@
+name: Benchmarks vs baseline
+on:
+  schedule: [{cron: '17 3 * * 1'}]
+  workflow_dispatch:
+jobs:
+  bench:
+    runs-on: ubuntu-24.04
+    container: swift:6.2
+    steps:
+      - uses: actions/checkout@v7
+      - run: swiftc -O tools/benchmark/main.swift -o /tmp/bench && /tmp/bench --json > results.json
+      - uses: actions/upload-artifact@v4
+        with: {name: benchmark-results, path: results.json}
+      # Baseline was measured on a different machine; treat this as
+      # a smoke alarm, not a gate, until a CI-measured baseline is
+      # committed. Remove continue-on-error then.
+      - name: Compare against committed baseline
+        continue-on-error: true
+        run: python3 tools/compare_benchmarks.py results.json

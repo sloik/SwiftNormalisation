@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Community/release plumbing: `.spi.yml` for Swift Package Index
+  (documentation targets, Linux build) with README badges and
+  listing instructions, DocC hosting guide + proposed GitHub Pages
+  workflow, Playgrounds walkthrough, API stability baseline +
+  check (`tools/check_api_stability.py`), benchmark baseline +
+  regression comparison (`tools/compare_benchmarks.py`), proposed
+  build-matrix CI, privacy manifest (`PrivacyInfo.xcprivacy`, no
+  tracking, no collected data, no required-reason APIs),
+  CONTRIBUTING and issue/PR templates, social-preview text
+  (no logo).
+
 ## 1.2.0 — 2026-12-20
 
 ### Added

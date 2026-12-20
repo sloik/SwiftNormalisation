@@ -1,0 +1,19 @@
+name: Feature request
+description: A normalisation, configuration or variant that is missing
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you normalising, and why do current methods not fit?
+    validations:
+      required: true
+  - type: textarea
+    id: contract
+    attributes:
+      label: Proposed contract
+      description: >-
+        Formula, range of results, and behaviour for empty, constant,
+        degenerate and non-finite inputs.
+    validations:
+      required: true

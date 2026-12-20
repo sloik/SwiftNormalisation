@@ -1,0 +1,24 @@
+name: Build matrix
+on: [push, pull_request]
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        swift: ['6.0', '6.2']
+    container: swift:${{ matrix.swift }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: swift build
+      - run: swift test
+  macos:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26]
+    steps:
+      - uses: actions/checkout@v7
+      - run: swift build
+      - run: swift test

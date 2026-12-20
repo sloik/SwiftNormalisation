@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<playground version='5.0' target-platform='macos' display-mode='rendered'>
+    <pages>
+        <page name='01-Basics'/>
+        <page name='02-Collections'/>
+        <page name='03-Memory'/>
+    </pages>
+</playground>
