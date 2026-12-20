@@ -9,7 +9,13 @@ PROF="$BIN/codecov/default.profdata"
 # produced SwiftNormalisationTests.
 TESTS=$(find "$BIN" -maxdepth 1 -name 'SwiftNormalisation*Tests.xctest' | head -1)
 if [ -z "$TESTS" ]; then
-    echo "coverage.sh: no test product in $BIN" >&2
+    # Fallback: any executable test binary a few levels down.
+    TESTS=$(find "$BIN" -maxdepth 3 -type f -perm -u+x \
+        -name 'SwiftNormalisation*Tests*' | head -1)
+fi
+if [ -z "$TESTS" ]; then
+    echo "coverage.sh: no test product in $BIN; contents:" >&2
+    find "$BIN" -maxdepth 2 >&2
     exit 1
 fi
 if [ -d "$TESTS" ]; then
