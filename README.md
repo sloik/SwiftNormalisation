@@ -31,6 +31,7 @@ Normalisation.scaleFrom0To100(number: 90, measureRange: 80...100) // 50
 | Values spanning orders of magnitude (1…1000, file sizes, frequencies) | `logarithmicScale` | Equal ratios → equal steps |
 | Normalise a whole dataset to `0...1` | `minMaxNormalised` | Smallest → 0, largest → 1 |
 | Normalise a dataset to mean 0, sd 1 (ML features, comparisons) | `zScoreNormalised` | Standard scores of the elements |
+| A large dataset (≳ 100k elements), fast | `parallelMinMaxNormalised` / `parallelZScoreNormalised` / `parallelSigmoid` | Same results, computed across threads |
 
 ```mermaid
 flowchart TD
@@ -108,7 +109,7 @@ directions. `sigmoid(number:)` is the logistic function
 keeps ordering information far outside the range of interest, where a
 hard clamp would flatten everything to the bound.
 
-![sigmoid soft-clamps into (0, 1) while zScore grows without bound](docs/assets/sigmoid-zscore.svg)
+![sigmoid S-curve soft-clamping into (0, 1), above the unbounded zScore line](docs/assets/sigmoid-zscore.svg)
 
 ```swift
 // Height 185 cm against a population mean of 170 cm, sd 7 cm.
@@ -153,8 +154,62 @@ to `0` and `1` — one outlier compresses everything else (note how `30`
 lands at only `0.4` above). `zScoreNormalised` centres on the mean
 instead, so values below average go negative and the outlier stands out
 as a large positive score. It uses the population standard deviation
-(dividing by `n`, computed with Welford's algorithm), and the result has
-mean `0` and population sd `1`.
+(dividing by `n`), and the result has mean `0` and population sd `1`.
+
+## Performance: large collections, many threads
+
+Normalising a collection is two streaming passes (statistics, then the
+transform), so the serial methods are built for that: one pass for the
+bounds/mean/variance with multiple accumulators, a reciprocal instead of
+a division per element, and an output array that is written once without
+being zero-filled first. That alone is several times faster than the
+obvious `map` version.
+
+For large inputs the parallel variants split the work into chunks
+(several per worker, for load balancing) and run them with
+`DispatchQueue.concurrentPerform`:
+
+```swift
+let normalised = Normalisation.parallelZScoreNormalised(bigDataset)
+let squashed = Normalisation.parallelSigmoid(bigDataset, workers: 8)
+```
+
+- `parallelMinMaxNormalised` and `parallelSigmoid` return **exactly**
+  the serial results, element for element — bounds are exact and each
+  element is independent. `parallelZScoreNormalised` reduces per chunk,
+  so it can differ from serial in the last bits (deterministic for a
+  fixed worker count).
+- `workers: 0` (the default) uses the number of active processors.
+- Below `Normalisation.parallelThreshold` (16 384 elements) the parallel
+  methods quietly use the serial path — dispatch would cost more than
+  the work.
+- The same edge-case contract applies, including the fallback to
+  Welford's algorithm when chunk sums overflow at extreme magnitudes
+  (`[1e308, 1e308]` stays `NaN`, not infinity).
+
+Measured with `tools/benchmark/main.swift` (best of several runs, release
+build, 4-core Linux VM, Swift 6.2 — your numbers will differ, the ratios
+are the point):
+
+| Elements | Method | Serial | Parallel |
+| ---: | --- | ---: | ---: |
+| 1 000 000 | min-max | 1.5 ms | 0.43 ms |
+| 1 000 000 | z-score | 1.8 ms | 0.39 ms |
+| 1 000 000 | sigmoid | 19 ms | 4.3 ms |
+| 10 000 000 | min-max | 62 ms | 21 ms |
+| 10 000 000 | z-score | 64 ms | 20 ms |
+| 10 000 000 | sigmoid | 234 ms | 114 ms |
+
+At 10M elements the linear methods run into memory bandwidth, so the
+speedup saturates around 3×; sigmoid is `exp`-bound and keeps scaling
+with cores. Reproduce with:
+
+```sh
+swiftc -O -o /tmp/normalisation-benchmark \
+    Sources/SwiftNormalisation/SwiftNormalisation.swift \
+    tools/benchmark/main.swift
+/tmp/normalisation-benchmark
+```
 
 ## Contract
 

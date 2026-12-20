@@ -1,5 +1,8 @@
 
 import Foundation
+#if canImport(Dispatch)
+import Dispatch
+#endif
 
 /// Sometimes data needs to be normalised. Use those functions for that.
 public enum Normalisation {
@@ -224,13 +227,22 @@ public enum Normalisation {
     /// to `NaN` — the same degenerate-range rule as ``scaleFrom0To1``.
     /// If any element is not finite, every element maps to `NaN`, because
     /// the range of the collection is then not a finite interval.
+    ///
+    /// One pass for the bounds, one for the transform, no intermediate
+    /// allocations; the output array is written without being zero-filled
+    /// first. For very large collections see
+    /// ``parallelMinMaxNormalised(_:workers:)``.
     public static func minMaxNormalised(_ values: [Double]) -> [Double] {
-        guard values.allSatisfy(\.isFinite),
-              let lowest = values.min(),
-              let highest = values.max(),
-              lowest < highest
-        else { return values.map { _ in .nan } }
-        return values.map { scaleFrom0To1(number: $0, from: lowest, to: highest) }
+        var lowest = Double.infinity
+        var highest = -Double.infinity
+        for value in values {
+            guard value.isFinite else { return nanArray(count: values.count) }
+            if value < lowest { lowest = value }
+            if value > highest { highest = value }
+        }
+        guard lowest < highest else { return nanArray(count: values.count) }
+        let inverseRange = 1 / (highest - lowest)
+        return linearlyTransformed(values, offset: lowest, factor: inverseRange)
     }
 
     /// Z-score normalises a collection: each element becomes its standard
@@ -241,24 +253,333 @@ public enum Normalisation {
     /// empty collection gives an empty result. If every element is the
     /// same the standard deviation is `0`, so every element maps to `NaN`.
     /// If any element is not finite, every element maps to `NaN`.
+    ///
+    /// The mean and variance are computed in two centred passes with
+    /// multiple accumulators (fast, and stable for large offsets); if the
+    /// sums overflow for extreme magnitudes it falls back to Welford's
+    /// algorithm, so `[1e308, 1e308]` is `NaN`, not infinity. For very
+    /// large collections see ``parallelZScoreNormalised(_:workers:)``.
     public static func zScoreNormalised(_ values: [Double]) -> [Double] {
-        guard !values.isEmpty, values.allSatisfy(\.isFinite) else {
-            return values.map { _ in .nan }
+        guard !values.isEmpty else { return [] }
+        guard let (mean, standardDeviation) = meanAndStandardDeviation(values)
+        else { return nanArray(count: values.count) }
+        let inverse = 1 / standardDeviation
+        return linearlyTransformed(values, offset: mean, factor: inverse)
+    }
+
+    // MARK: - Parallel collection normalisation
+
+    /// ``minMaxNormalised(_:)`` computed across multiple threads.
+    ///
+    /// Same contract and, element for element, the same results as the
+    /// serial version: the bounds are exact minima/maxima and each element
+    /// is transformed independently, so parallelism changes only the
+    /// speed. Below ``parallelThreshold`` elements the serial version is
+    /// used, because thread dispatch would cost more than it saves.
+    ///
+    /// - Parameter workers: Degree of parallelism. `0` (the default) uses
+    ///   the number of active processors. The work is split into several
+    ///   chunks per worker for load balancing; the actual thread count is
+    ///   chosen by the system.
+    public static func parallelMinMaxNormalised(
+        _ values: [Double],
+        workers: Int = 0
+    ) -> [Double] {
+        let ranges = chunkRanges(count: values.count, workers: workers)
+        guard ranges.count > 1 else { return minMaxNormalised(values) }
+
+        var bounds = [(lowest: Double, highest: Double, finite: Bool)](
+            repeating: (.infinity, -.infinity, true), count: ranges.count)
+        values.withUnsafeBufferPointer { source in
+            bounds.withUnsafeMutableBufferPointer { slots in
+                DispatchQueue.concurrentPerform(iterations: ranges.count) { chunk in
+                    var lowest = Double.infinity
+                    var highest = -Double.infinity
+                    for index in ranges[chunk] {
+                        let value = source[index]
+                        guard value.isFinite else {
+                            slots[chunk] = (lowest, highest, false)
+                            return
+                        }
+                        if value < lowest { lowest = value }
+                        if value > highest { highest = value }
+                    }
+                    slots[chunk] = (lowest, highest, true)
+                }
+            }
         }
-        // Welford's algorithm: numerically stable mean and variance in one
-        // pass, without summing squares of large values.
+        guard bounds.allSatisfy(\.finite) else { return nanArray(count: values.count) }
+        let lowest = bounds.map(\.lowest).min()!
+        let highest = bounds.map(\.highest).max()!
+        guard lowest < highest else { return nanArray(count: values.count) }
+        let inverseRange = 1 / (highest - lowest)
+        return linearlyTransformedInParallel(
+            values, ranges: ranges, offset: lowest, factor: inverseRange)
+    }
+
+    /// ``zScoreNormalised(_:)`` computed across multiple threads.
+    ///
+    /// Same contract as the serial version. The mean and variance are
+    /// reduced per chunk and combined, so results can differ from the
+    /// serial version (and between worker counts) in the last bits; for a
+    /// fixed worker count the result is deterministic. If the chunk sums
+    /// overflow for extreme magnitudes it falls back to the serial
+    /// version. Below ``parallelThreshold`` elements the serial version
+    /// is used.
+    ///
+    /// - Parameter workers: Degree of parallelism; `0` uses the number of
+    ///   active processors.
+    public static func parallelZScoreNormalised(
+        _ values: [Double],
+        workers: Int = 0
+    ) -> [Double] {
+        let ranges = chunkRanges(count: values.count, workers: workers)
+        guard ranges.count > 1 else { return zScoreNormalised(values) }
+
+        var sums = [Double](repeating: 0, count: ranges.count)
+        var finite = [Bool](repeating: true, count: ranges.count)
+        values.withUnsafeBufferPointer { source in
+            sums.withUnsafeMutableBufferPointer { sumSlots in
+                finite.withUnsafeMutableBufferPointer { finiteSlots in
+                    DispatchQueue.concurrentPerform(iterations: ranges.count) { chunk in
+                        var sum0 = 0.0, sum1 = 0.0, sum2 = 0.0, sum3 = 0.0
+                        var index = ranges[chunk].lowerBound
+                        let end = ranges[chunk].upperBound
+                        while index + 4 <= end {
+                            let a = source[index], b = source[index + 1]
+                            let c = source[index + 2], d = source[index + 3]
+                            guard a.isFinite, b.isFinite, c.isFinite, d.isFinite else {
+                                finiteSlots[chunk] = false
+                                return
+                            }
+                            sum0 += a; sum1 += b; sum2 += c; sum3 += d
+                            index += 4
+                        }
+                        while index < end {
+                            let value = source[index]
+                            guard value.isFinite else {
+                                finiteSlots[chunk] = false
+                                return
+                            }
+                            sum0 += value
+                            index += 1
+                        }
+                        sumSlots[chunk] = (sum0 + sum1) + (sum2 + sum3)
+                    }
+                }
+            }
+        }
+        guard finite.allSatisfy({ $0 }) else { return nanArray(count: values.count) }
+        let mean = sums.reduce(0, +) / Double(values.count)
+        guard mean.isFinite else { return zScoreNormalised(values) }
+
+        var squaredSums = [Double](repeating: 0, count: ranges.count)
+        values.withUnsafeBufferPointer { source in
+            squaredSums.withUnsafeMutableBufferPointer { slots in
+                DispatchQueue.concurrentPerform(iterations: ranges.count) { chunk in
+                    var sum0 = 0.0, sum1 = 0.0, sum2 = 0.0, sum3 = 0.0
+                    var index = ranges[chunk].lowerBound
+                    let end = ranges[chunk].upperBound
+                    while index + 4 <= end {
+                        let a = source[index] - mean, b = source[index + 1] - mean
+                        let c = source[index + 2] - mean, d = source[index + 3] - mean
+                        sum0 += a * a; sum1 += b * b; sum2 += c * c; sum3 += d * d
+                        index += 4
+                    }
+                    while index < end {
+                        let difference = source[index] - mean
+                        sum0 += difference * difference
+                        index += 1
+                    }
+                    slots[chunk] = (sum0 + sum1) + (sum2 + sum3)
+                }
+            }
+        }
+        let variance = squaredSums.reduce(0, +) / Double(values.count)
+        guard variance.isFinite else { return zScoreNormalised(values) }
+        let standardDeviation = variance.squareRoot()
+        guard standardDeviation > 0 else { return nanArray(count: values.count) }
+        let inverse = 1 / standardDeviation
+        return linearlyTransformedInParallel(
+            values, ranges: ranges, offset: mean, factor: inverse)
+    }
+
+    /// ``sigmoid(number:)`` applied to every element, across multiple
+    /// threads.
+    ///
+    /// `exp` dominates the cost, so this is where parallelism pays off
+    /// most: each element is independent and the results are identical to
+    /// mapping ``sigmoid(number:)`` serially. Below
+    /// ``parallelThreshold`` elements the serial map is used.
+    ///
+    /// - Parameter workers: Degree of parallelism; `0` uses the number of
+    ///   active processors.
+    public static func parallelSigmoid(
+        _ values: [Double],
+        workers: Int = 0
+    ) -> [Double] {
+        let ranges = chunkRanges(count: values.count, workers: workers)
+        var output = [Double](unsafeUninitializedCapacity: values.count) { _, initialized in
+            initialized = values.count
+        }
+        values.withUnsafeBufferPointer { source in
+            output.withUnsafeMutableBufferPointer { destination in
+                guard let sourceBase = source.baseAddress,
+                      let destinationBase = destination.baseAddress
+                else { return }
+                if ranges.count > 1 {
+                    DispatchQueue.concurrentPerform(iterations: ranges.count) { chunk in
+                        for index in ranges[chunk] {
+                            destinationBase[index] = sigmoid(number: sourceBase[index])
+                        }
+                    }
+                } else {
+                    for index in 0..<source.count {
+                        destinationBase[index] = sigmoid(number: sourceBase[index])
+                    }
+                }
+            }
+        }
+        return output
+    }
+
+    /// Collections smaller than this are normalised serially even by the
+    /// parallel methods: dispatching chunks would cost more than the work.
+    public static let parallelThreshold = 16_384
+
+    // MARK: - Internals
+
+    private static func nanArray(count: Int) -> [Double] {
+        [Double](repeating: .nan, count: count)
+    }
+
+    /// `(value - offset) * factor` for every element, into a fresh array
+    /// that is written once, without being zero-filled first. Coefficients
+    /// rather than a closure, so the loop body is plain arithmetic the
+    /// compiler can vectorise.
+    private static func linearlyTransformed(
+        _ values: [Double],
+        offset: Double,
+        factor: Double
+    ) -> [Double] {
+        [Double](unsafeUninitializedCapacity: values.count) { destination, initialized in
+            values.withUnsafeBufferPointer { source in
+                guard let sourceBase = source.baseAddress,
+                      let destinationBase = destination.baseAddress
+                else { return }
+                for index in 0..<source.count {
+                    destinationBase[index] = (sourceBase[index] - offset) * factor
+                }
+            }
+            initialized = values.count
+        }
+    }
+
+    private static func linearlyTransformedInParallel(
+        _ values: [Double],
+        ranges: [Range<Int>],
+        offset: Double,
+        factor: Double
+    ) -> [Double] {
+        var output = [Double](unsafeUninitializedCapacity: values.count) { _, initialized in
+            initialized = values.count
+        }
+        values.withUnsafeBufferPointer { source in
+            output.withUnsafeMutableBufferPointer { destination in
+                guard let sourceBase = source.baseAddress,
+                      let destinationBase = destination.baseAddress
+                else { return }
+                DispatchQueue.concurrentPerform(iterations: ranges.count) { chunk in
+                    for index in ranges[chunk] {
+                        destinationBase[index] = (sourceBase[index] - offset) * factor
+                    }
+                }
+            }
+        }
+        return output
+    }
+
+    /// Splits `count` elements into chunk ranges, or returns a single
+    /// range when parallel work is not worthwhile.
+    private static func chunkRanges(count: Int, workers: Int) -> [Range<Int>] {
+        guard count >= parallelThreshold else { return [0..<count] }
+        let degree = workers > 0
+            ? workers
+            : ProcessInfo.processInfo.activeProcessorCount
+        // Several chunks per worker: the tail of one slow chunk then
+        // cannot hold up the whole computation.
+        let chunkCount = min(max(degree, 1) * 4, count / 4096)
+        guard chunkCount > 1 else { return [0..<count] }
+        let chunkSize = (count + chunkCount - 1) / chunkCount
+        return stride(from: 0, to: count, by: chunkSize).map {
+            $0..<min($0 + chunkSize, count)
+        }
+    }
+
+    /// Mean and population standard deviation, or `nil` when the
+    /// collection is empty, constant, or contains a non-finite element.
+    private static func meanAndStandardDeviation(
+        _ values: [Double]
+    ) -> (mean: Double, standardDeviation: Double)? {
+        var sum0 = 0.0, sum1 = 0.0, sum2 = 0.0, sum3 = 0.0
+        var index = 0
+        while index + 4 <= values.count {
+            let a = values[index], b = values[index + 1]
+            let c = values[index + 2], d = values[index + 3]
+            guard a.isFinite, b.isFinite, c.isFinite, d.isFinite else { return nil }
+            sum0 += a; sum1 += b; sum2 += c; sum3 += d
+            index += 4
+        }
+        while index < values.count {
+            let value = values[index]
+            guard value.isFinite else { return nil }
+            sum0 += value
+            index += 1
+        }
+        let mean = ((sum0 + sum1) + (sum2 + sum3)) / Double(values.count)
+        guard mean.isFinite else {
+            return welfordMeanAndStandardDeviation(values)
+        }
+        var square0 = 0.0, square1 = 0.0, square2 = 0.0, square3 = 0.0
+        index = 0
+        while index + 4 <= values.count {
+            let a = values[index] - mean, b = values[index + 1] - mean
+            let c = values[index + 2] - mean, d = values[index + 3] - mean
+            square0 += a * a; square1 += b * b; square2 += c * c; square3 += d * d
+            index += 4
+        }
+        while index < values.count {
+            let difference = values[index] - mean
+            square0 += difference * difference
+            index += 1
+        }
+        let variance = ((square0 + square1) + (square2 + square3)) / Double(values.count)
+        guard variance.isFinite else {
+            return welfordMeanAndStandardDeviation(values)
+        }
+        let standardDeviation = variance.squareRoot()
+        guard standardDeviation > 0 else { return nil }
+        return (mean, standardDeviation)
+    }
+
+    /// Welford's algorithm: slower (a division per element, serially
+    /// dependent), but it does not overflow on extreme magnitudes.
+    private static func welfordMeanAndStandardDeviation(
+        _ values: [Double]
+    ) -> (mean: Double, standardDeviation: Double)? {
         var count = 0.0
         var mean = 0.0
         var sumOfSquaredDifferences = 0.0
         for value in values {
+            guard value.isFinite else { return nil }
             count += 1
             let delta = value - mean
             mean += delta / count
             sumOfSquaredDifferences += delta * (value - mean)
         }
+        guard count > 0 else { return nil }
         let standardDeviation = (sumOfSquaredDifferences / count).squareRoot()
-        return values.map {
-            zScore(number: $0, mean: mean, standardDeviation: standardDeviation)
-        }
+        guard standardDeviation > 0 else { return nil }
+        return (mean, standardDeviation)
     }
 }
