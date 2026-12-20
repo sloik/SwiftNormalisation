@@ -868,7 +868,7 @@ public struct OnlineStatistics: Sendable, Equatable {
         var result = OnlineStatistics()
         result.ignoredCount = ignoredCount + other.ignoredCount
         guard count > 0 else { result = other; result.ignoredCount = ignoredCount + other.ignoredCount; return result }
-        guard other.count > 0 else { return self }
+        guard other.count > 0 else { var copy = self; copy.ignoredCount += other.ignoredCount; return copy }
         result.count = count + other.count
         result.minimum = min(minimum, other.minimum)
         result.maximum = max(maximum, other.maximum)
@@ -900,7 +900,7 @@ public struct OnlineStatistics: Sendable, Equatable {
 }
 
 /// Exponential moving average with smoothing factor `alpha` in
-/// `0...1` (higher reacts faster). The first finite value seeds it;
+/// `(0, 1]` (higher reacts faster). The first finite value seeds it;
 /// non-finite updates are ignored.
 public struct ExponentialMovingAverage: Sendable, Equatable {
     public let alpha: Double

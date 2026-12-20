@@ -1,0 +1,641 @@
+{
+ "rows": [
+  {
+   "label": "minMaxNormalised",
+   "count": 1000,
+   "bestMs": 0.001993,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "parallelMinMaxNormalised",
+   "count": 1000,
+   "bestMs": 0.002043,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "zScoreNormalised",
+   "count": 1000,
+   "bestMs": 0.001843,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "parallelZScoreNormalised",
+   "count": 1000,
+   "bestMs": 0.001873,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "sigmoid (serial map)",
+   "count": 1000,
+   "bestMs": 0.012108,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "parallelSigmoid",
+   "count": 1000,
+   "bestMs": 0.00678,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "minMax in-place serial",
+   "count": 1000,
+   "bestMs": 0.001893,
+   "extraBytesPerElement": 0.0
+  },
+  {
+   "label": "minMax in-place parallel",
+   "count": 1000,
+   "bestMs": 0.001893,
+   "extraBytesPerElement": 0.0
+  },
+  {
+   "label": "zScore in-place serial",
+   "count": 1000,
+   "bestMs": 0.001281,
+   "extraBytesPerElement": 0.0
+  },
+  {
+   "label": "zScore in-place parallel",
+   "count": 1000,
+   "bestMs": 0.001281,
+   "extraBytesPerElement": 0.0
+  },
+  {
+   "label": "minMax streaming 64k",
+   "count": 1000,
+   "bestMs": 0.002013,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "streaming transform chunks",
+   "count": 1000,
+   "bestMs": 0.002114,
+   "extraBytesPerElement": 524.288
+  },
+  {
+   "label": "staged sigmoid(zScore)",
+   "count": 1000,
+   "bestMs": 0.013661,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "fusedZScoreSigmoid",
+   "count": 1000,
+   "bestMs": 0.012799,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "fusedZScoreSigmoid in-pl.",
+   "count": 1000,
+   "bestMs": 0.012809,
+   "extraBytesPerElement": 0.0
+  },
+  {
+   "label": "minMax Float-native",
+   "count": 1000,
+   "bestMs": 0.001822,
+   "extraBytesPerElement": 4.0
+  },
+  {
+   "label": "sigmoid Float-native",
+   "count": 1000,
+   "bestMs": 0.014752,
+   "extraBytesPerElement": 4.0
+  },
+  {
+   "label": "robustNormalised",
+   "count": 1000,
+   "bestMs": 0.022714,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "rankNormalised",
+   "count": 1000,
+   "bestMs": 0.029314,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "softmax",
+   "count": 1000,
+   "bestMs": 0.021282,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "layerNormalised",
+   "count": 1000,
+   "bestMs": 0.005018,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "minMaxNormalised",
+   "count": 10000,
+   "bestMs": 0.017637,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "parallelMinMaxNormalised",
+   "count": 10000,
+   "bestMs": 0.017676,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "zScoreNormalised",
+   "count": 10000,
+   "bestMs": 0.016514,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "parallelZScoreNormalised",
+   "count": 10000,
+   "bestMs": 0.016595,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "sigmoid (serial map)",
+   "count": 10000,
+   "bestMs": 0.186019,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "parallelSigmoid",
+   "count": 10000,
+   "bestMs": 0.081712,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "minMax in-place serial",
+   "count": 10000,
+   "bestMs": 0.012839,
+   "extraBytesPerElement": 0.0
+  },
+  {
+   "label": "minMax in-place parallel",
+   "count": 10000,
+   "bestMs": 0.012839,
+   "extraBytesPerElement": 0.0
+  },
+  {
+   "label": "zScore in-place serial",
+   "count": 10000,
+   "bestMs": 0.008332,
+   "extraBytesPerElement": 0.0
+  },
+  {
+   "label": "zScore in-place parallel",
+   "count": 10000,
+   "bestMs": 0.008332,
+   "extraBytesPerElement": 0.0
+  },
+  {
+   "label": "minMax streaming 64k",
+   "count": 10000,
+   "bestMs": 0.012969,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "streaming transform chunks",
+   "count": 10000,
+   "bestMs": 0.014312,
+   "extraBytesPerElement": 52.4288
+  },
+  {
+   "label": "staged sigmoid(zScore)",
+   "count": 10000,
+   "bestMs": 0.197677,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "fusedZScoreSigmoid",
+   "count": 10000,
+   "bestMs": 0.199349,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "fusedZScoreSigmoid in-pl.",
+   "count": 10000,
+   "bestMs": 0.19949,
+   "extraBytesPerElement": 0.0
+  },
+  {
+   "label": "minMax Float-native",
+   "count": 10000,
+   "bestMs": 0.012529,
+   "extraBytesPerElement": 4.0
+  },
+  {
+   "label": "sigmoid Float-native",
+   "count": 10000,
+   "bestMs": 0.155774,
+   "extraBytesPerElement": 4.0
+  },
+  {
+   "label": "robustNormalised",
+   "count": 10000,
+   "bestMs": 1.0058,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "rankNormalised",
+   "count": 10000,
+   "bestMs": 1.190858,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "softmax",
+   "count": 10000,
+   "bestMs": 0.28609,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "layerNormalised",
+   "count": 10000,
+   "bestMs": 0.047211,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "minMaxNormalised",
+   "count": 100000,
+   "bestMs": 0.183025,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "parallelMinMaxNormalised",
+   "count": 100000,
+   "bestMs": 0.07987,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "zScoreNormalised",
+   "count": 100000,
+   "bestMs": 0.170286,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "parallelZScoreNormalised",
+   "count": 100000,
+   "bestMs": 0.075954,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "sigmoid (serial map)",
+   "count": 100000,
+   "bestMs": 1.933844,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "parallelSigmoid",
+   "count": 100000,
+   "bestMs": 0.403126,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "minMax in-place serial",
+   "count": 100000,
+   "bestMs": 0.123566,
+   "extraBytesPerElement": 0.0
+  },
+  {
+   "label": "minMax in-place parallel",
+   "count": 100000,
+   "bestMs": 0.09968,
+   "extraBytesPerElement": 0.0
+  },
+  {
+   "label": "zScore in-place serial",
+   "count": 100000,
+   "bestMs": 0.079279,
+   "extraBytesPerElement": 0.0
+  },
+  {
+   "label": "zScore in-place parallel",
+   "count": 100000,
+   "bestMs": 0.115883,
+   "extraBytesPerElement": 0.0
+  },
+  {
+   "label": "minMax streaming 64k",
+   "count": 100000,
+   "bestMs": 0.131978,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "streaming transform chunks",
+   "count": 100000,
+   "bestMs": 0.144227,
+   "extraBytesPerElement": 5.24288
+  },
+  {
+   "label": "staged sigmoid(zScore)",
+   "count": 100000,
+   "bestMs": 2.728116,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "fusedZScoreSigmoid",
+   "count": 100000,
+   "bestMs": 2.057829,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "fusedZScoreSigmoid in-pl.",
+   "count": 100000,
+   "bestMs": 2.039152,
+   "extraBytesPerElement": 0.0
+  },
+  {
+   "label": "minMax Float-native",
+   "count": 100000,
+   "bestMs": 0.120421,
+   "extraBytesPerElement": 4.0
+  },
+  {
+   "label": "sigmoid Float-native",
+   "count": 100000,
+   "bestMs": 2.818511,
+   "extraBytesPerElement": 4.0
+  },
+  {
+   "label": "robustNormalised",
+   "count": 100000,
+   "bestMs": 13.871827,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "rankNormalised",
+   "count": 100000,
+   "bestMs": 18.180305,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "softmax",
+   "count": 100000,
+   "bestMs": 3.964261,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "layerNormalised",
+   "count": 100000,
+   "bestMs": 0.469865,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "minMaxNormalised",
+   "count": 1000000,
+   "bestMs": 1.976207,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "parallelMinMaxNormalised",
+   "count": 1000000,
+   "bestMs": 0.548854,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "zScoreNormalised",
+   "count": 1000000,
+   "bestMs": 1.841605,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "parallelZScoreNormalised",
+   "count": 1000000,
+   "bestMs": 0.533271,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "sigmoid (serial map)",
+   "count": 1000000,
+   "bestMs": 19.434928,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "parallelSigmoid",
+   "count": 1000000,
+   "bestMs": 4.394798,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "minMax in-place serial",
+   "count": 1000000,
+   "bestMs": 1.262296,
+   "extraBytesPerElement": 0.0
+  },
+  {
+   "label": "minMax in-place parallel",
+   "count": 1000000,
+   "bestMs": 0.637848,
+   "extraBytesPerElement": 0.0
+  },
+  {
+   "label": "zScore in-place serial",
+   "count": 1000000,
+   "bestMs": 0.786912,
+   "extraBytesPerElement": 0.0
+  },
+  {
+   "label": "zScore in-place parallel",
+   "count": 1000000,
+   "bestMs": 0.442114,
+   "extraBytesPerElement": 0.0
+  },
+  {
+   "label": "minMax streaming 64k",
+   "count": 1000000,
+   "bestMs": 1.341304,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "streaming transform chunks",
+   "count": 1000000,
+   "bestMs": 1.499952,
+   "extraBytesPerElement": 0.524288
+  },
+  {
+   "label": "staged sigmoid(zScore)",
+   "count": 1000000,
+   "bestMs": 28.977334,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "fusedZScoreSigmoid",
+   "count": 1000000,
+   "bestMs": 20.973398,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "fusedZScoreSigmoid in-pl.",
+   "count": 1000000,
+   "bestMs": 20.598345,
+   "extraBytesPerElement": 0.0
+  },
+  {
+   "label": "minMax Float-native",
+   "count": 1000000,
+   "bestMs": 1.294183,
+   "extraBytesPerElement": 4.0
+  },
+  {
+   "label": "sigmoid Float-native",
+   "count": 1000000,
+   "bestMs": 29.472117,
+   "extraBytesPerElement": 4.0
+  },
+  {
+   "label": "robustNormalised",
+   "count": 1000000,
+   "bestMs": 164.482122,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "rankNormalised",
+   "count": 1000000,
+   "bestMs": 214.577922,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "softmax",
+   "count": 1000000,
+   "bestMs": 40.553284,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "layerNormalised",
+   "count": 1000000,
+   "bestMs": 4.801228,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "minMaxNormalised",
+   "count": 10000000,
+   "bestMs": 65.514508,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "parallelMinMaxNormalised",
+   "count": 10000000,
+   "bestMs": 17.651661,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "zScoreNormalised",
+   "count": 10000000,
+   "bestMs": 63.913926,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "parallelZScoreNormalised",
+   "count": 10000000,
+   "bestMs": 16.943187,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "sigmoid (serial map)",
+   "count": 10000000,
+   "bestMs": 236.100955,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "parallelSigmoid",
+   "count": 10000000,
+   "bestMs": 109.422069,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "minMax in-place serial",
+   "count": 10000000,
+   "bestMs": 13.484144,
+   "extraBytesPerElement": 0.0
+  },
+  {
+   "label": "minMax in-place parallel",
+   "count": 10000000,
+   "bestMs": 7.441973,
+   "extraBytesPerElement": 0.0
+  },
+  {
+   "label": "zScore in-place serial",
+   "count": 10000000,
+   "bestMs": 8.264027,
+   "extraBytesPerElement": 0.0
+  },
+  {
+   "label": "zScore in-place parallel",
+   "count": 10000000,
+   "bestMs": 5.2754,
+   "extraBytesPerElement": 0.0
+  },
+  {
+   "label": "minMax streaming 64k",
+   "count": 10000000,
+   "bestMs": 59.64722,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "streaming transform chunks",
+   "count": 10000000,
+   "bestMs": 17.709898,
+   "extraBytesPerElement": 0.0524288
+  },
+  {
+   "label": "staged sigmoid(zScore)",
+   "count": 10000000,
+   "bestMs": 305.345184,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "fusedZScoreSigmoid",
+   "count": 10000000,
+   "bestMs": 264.615125,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "fusedZScoreSigmoid in-pl.",
+   "count": 10000000,
+   "bestMs": 207.57576,
+   "extraBytesPerElement": 0.0
+  },
+  {
+   "label": "minMax Float-native",
+   "count": 10000000,
+   "bestMs": 45.333871,
+   "extraBytesPerElement": 4.0
+  },
+  {
+   "label": "sigmoid Float-native",
+   "count": 10000000,
+   "bestMs": 318.284079,
+   "extraBytesPerElement": 4.0
+  },
+  {
+   "label": "robustNormalised",
+   "count": 10000000,
+   "bestMs": 1862.58957,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "rankNormalised",
+   "count": 10000000,
+   "bestMs": 2820.864597,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "softmax",
+   "count": 10000000,
+   "bestMs": 460.083707,
+   "extraBytesPerElement": 8.0
+  },
+  {
+   "label": "layerNormalised",
+   "count": 10000000,
+   "bestMs": 93.325453,
+   "extraBytesPerElement": 8.0
+  }
+ ],
+ "environment": {
+  "date": "2026-12-20",
+  "os": "Ubuntu 24.04 x86_64 (VM)",
+  "swift": "6.2",
+  "build": "swiftc -O",
+  "activeProcessors": 4
+ }
+}

@@ -13,6 +13,17 @@
 import Foundation
 import Dispatch
 
+/// Machine-readable rows for docs/BENCHMARKS.md and the chart
+/// generator: run with `--json` to print only JSON.
+struct Row { let label: String; let count: Int; let bestMs: Double
+             let extraBytesPerElement: Double }
+var rows: [Row] = []
+let jsonMode = CommandLine.arguments.contains("--json")
+func record(_ label: String, _ count: Int, _ best: Double, _ extra: Double) {
+    rows.append(Row(label: label.trimmingCharacters(in: .whitespaces),
+                    count: count, bestMs: best, extraBytesPerElement: extra))
+}
+
 func sample(count: Int) -> [Double] {
     var seed: UInt64 = 88172645463325252
     return (0..<count).map { _ in
@@ -34,8 +45,9 @@ func bench(_ label: String, count: Int, _ body: () -> [Double]) {
         best = min(best, elapsed)
     }
     let rate = Double(count) / best / 1000
-    print("\(label) n=\(count) best=\(String(format: "%8.3f", best)) ms"
-        + "  \(String(format: "%6.0f", rate)) M elements/s  checksum=\(checksum)")
+    record(label, count, best, 8)
+    if !jsonMode { print("\(label) n=\(count) best=\(String(format: "%8.3f", best)) ms"
+        + "  \(String(format: "%6.0f", rate)) M elements/s  checksum=\(checksum)") }
 }
 
 
@@ -59,8 +71,9 @@ func benchInPlace(_ label: String, count: Int, data: [Double],
         best = min(best, elapsed)
     }
     let rate = Double(count) / best / 1000
-    print("\(label) n=\(count) best=\(String(format: "%8.3f", best)) ms"
-        + "  \(String(format: "%6.0f", rate)) M elements/s  checksum=\(checksum)")
+    record(label, count, best, 0)
+    if !jsonMode { print("\(label) n=\(count) best=\(String(format: "%8.3f", best)) ms"
+        + "  \(String(format: "%6.0f", rate)) M elements/s  checksum=\(checksum)") }
 }
 
 /// Native-Float rows (4 bytes/element, computed in Float).
@@ -77,8 +90,9 @@ func benchFloat(_ label: String, count: Int, _ body: () -> [Float]) {
         best = min(best, elapsed)
     }
     let rate = Double(count) / best / 1000
-    print("\(label) n=\(count) best=\(String(format: "%8.3f", best)) ms"
-        + "  \(String(format: "%6.0f", rate)) M elements/s  checksum=\(checksum)")
+    record(label, count, best, 4)
+    if !jsonMode { print("\(label) n=\(count) best=\(String(format: "%8.3f", best)) ms"
+        + "  \(String(format: "%6.0f", rate)) M elements/s  checksum=\(checksum)") }
 }
 
 /// Streaming row: fit once (outside timing), then transform chunk by chunk through a
@@ -108,12 +122,13 @@ func benchStreaming(_ label: String, count: Int, data: [Double]) {
         best = min(best, elapsed)
     }
     let rate = Double(count) / best / 1000
-    print("\(label) n=\(count) best=\(String(format: "%8.3f", best)) ms"
-        + "  \(String(format: "%6.0f", rate)) M elements/s  checksum=\(checksum)")
+    record(label, count, best, 65_536.0 * 8 / Double(count))
+    if !jsonMode { print("\(label) n=\(count) best=\(String(format: "%8.3f", best)) ms"
+        + "  \(String(format: "%6.0f", rate)) M elements/s  checksum=\(checksum)") }
 }
 
-print("active processors: \(ProcessInfo.processInfo.activeProcessorCount)")
-for count in [100_000, 1_000_000, 10_000_000] {
+if !jsonMode { print("active processors: \(ProcessInfo.processInfo.activeProcessorCount)") }
+for count in [1_000, 10_000, 100_000, 1_000_000, 10_000_000] {
     let data = sample(count: count)
     bench("minMaxNormalised          ", count: count) { Normalisation.minMaxNormalised(data) }
     bench("parallelMinMaxNormalised  ", count: count) { Normalisation.parallelMinMaxNormalised(data) }
@@ -155,5 +170,19 @@ for count in [100_000, 1_000_000, 10_000_000] {
     benchFloat("sigmoid Float-native      ", count: count) {
         Normalisation.sigmoidFloatNative(dataFloat)
     }
-    print()
+    // Sorting / statistics-heavy families for the comparison tables.
+    bench("robustNormalised          ", count: count) { Normalisation.robustNormalised(data) }
+    bench("rankNormalised            ", count: count) { Normalisation.rankNormalised(data) }
+    bench("softmax                   ", count: count) { Normalisation.softmax(data) }
+    bench("layerNormalised           ", count: count) { Normalisation.layerNormalised([data])[0] }
+    if !jsonMode { print() }
+}
+if jsonMode {
+    let items = rows.map { r in
+        "{\"label\": \"\(r.label)\", \"count\": \(r.count), "
+        + "\"bestMs\": \(r.bestMs), \"extraBytesPerElement\": \(r.extraBytesPerElement)}"
+    }
+    print("{\"activeProcessors\": \(ProcessInfo.processInfo.activeProcessorCount), \"rows\": [")
+    print(items.joined(separator: ",\n"))
+    print("]}")
 }

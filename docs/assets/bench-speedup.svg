@@ -1,0 +1,25 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='720' height='400' viewBox='0 0 720 400' role='img' aria-label='Speedup vs collection size'>
+<title>Speedup vs collection size</title>
+<text x='360.0' y='20' text-anchor='middle' font-size='14' font-weight='600' fill='#8b949e' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>Speedup vs collection size</text>
+<line x1='70' y1='352.0' x2='550' y2='352.0' stroke='#8b949e' stroke-opacity='0.25'/><text x='64' y='356.0' text-anchor='end' font-size='11' fill='#8b949e' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>0x</text>
+<line x1='70' y1='299.3' x2='550' y2='299.3' stroke='#8b949e' stroke-opacity='0.25'/><text x='64' y='303.3' text-anchor='end' font-size='11' fill='#8b949e' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>2x</text>
+<line x1='70' y1='246.7' x2='550' y2='246.7' stroke='#8b949e' stroke-opacity='0.25'/><text x='64' y='250.7' text-anchor='end' font-size='11' fill='#8b949e' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>4x</text>
+<line x1='70' y1='194.0' x2='550' y2='194.0' stroke='#8b949e' stroke-opacity='0.25'/><text x='64' y='198.0' text-anchor='end' font-size='11' fill='#8b949e' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>6x</text>
+<line x1='70' y1='141.3' x2='550' y2='141.3' stroke='#8b949e' stroke-opacity='0.25'/><text x='64' y='145.3' text-anchor='end' font-size='11' fill='#8b949e' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>8x</text>
+<line x1='70' y1='88.7' x2='550' y2='88.7' stroke='#8b949e' stroke-opacity='0.25'/><text x='64' y='92.7' text-anchor='end' font-size='11' fill='#8b949e' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>10x</text>
+<line x1='70' y1='36.0' x2='550' y2='36.0' stroke='#8b949e' stroke-opacity='0.25'/><text x='64' y='40.0' text-anchor='end' font-size='11' fill='#8b949e' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>12x</text>
+<line x1='70.0' y1='36' x2='70.0' y2='352' stroke='#8b949e' stroke-opacity='0.25'/><text x='70.0' y='368' text-anchor='middle' font-size='11' fill='#8b949e' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>1k</text>
+<line x1='190.0' y1='36' x2='190.0' y2='352' stroke='#8b949e' stroke-opacity='0.25'/><text x='190.0' y='368' text-anchor='middle' font-size='11' fill='#8b949e' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>10k</text>
+<line x1='310.0' y1='36' x2='310.0' y2='352' stroke='#8b949e' stroke-opacity='0.25'/><text x='310.0' y='368' text-anchor='middle' font-size='11' fill='#8b949e' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>100k</text>
+<line x1='430.0' y1='36' x2='430.0' y2='352' stroke='#8b949e' stroke-opacity='0.25'/><text x='430.0' y='368' text-anchor='middle' font-size='11' fill='#8b949e' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>1M</text>
+<line x1='550.0' y1='36' x2='550.0' y2='352' stroke='#8b949e' stroke-opacity='0.25'/><text x='550.0' y='368' text-anchor='middle' font-size='11' fill='#8b949e' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>10M</text>
+<line x1='70' y1='352' x2='550' y2='352' stroke='#8b949e'/><line x1='70' y1='36' x2='70' y2='352' stroke='#8b949e'/><text x='310.0' y='394' text-anchor='middle' font-size='12' fill='#8b949e' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>elements</text><text x='16' y='194.0' text-anchor='middle' font-size='12' fill='#8b949e' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif' transform='rotate(-90 16 194.0)'>x faster</text>
+<polyline points='70.0,326.3 190.0,325.7 310.0,291.7 430.0,257.2 550.0,254.3' fill='none' stroke='#2f81f7' stroke-width='2.5'/>
+<line x1='562' y1='38' x2='584' y2='38' stroke='#2f81f7' stroke-width='2.5'/><text x='590' y='42' font-size='11' fill='#8b949e' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>parallel min-max / serial</text>
+<polyline points='70.0,324.3 190.0,315.8 310.0,303.6 430.0,270.4 550.0,120.2' fill='none' stroke='#f0883e' stroke-width='2.5'/>
+<line x1='562' y1='56' x2='584' y2='56' stroke='#f0883e' stroke-width='2.5'/><text x='590' y='60' font-size='11' fill='#8b949e' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>in-place parallel / allocating serial</text>
+<polyline points='70.0,305.0 190.0,292.1 310.0,225.7 430.0,235.5 550.0,295.2' fill='none' stroke='#3fb950' stroke-width='2.5'/>
+<line x1='562' y1='74' x2='584' y2='74' stroke='#3fb950' stroke-width='2.5'/><text x='590' y='78' font-size='11' fill='#8b949e' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>parallel sigmoid / serial</text>
+<polyline points='70.0,323.9 190.0,325.9 310.0,317.1 430.0,315.6 550.0,321.6' fill='none' stroke='#bc8cff' stroke-width='2.5'/>
+<line x1='562' y1='92' x2='584' y2='92' stroke='#bc8cff' stroke-width='2.5'/><text x='590' y='96' font-size='11' fill='#8b949e' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>fused / staged sigmoid(z-score)</text>
+</svg>

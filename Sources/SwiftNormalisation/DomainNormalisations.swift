@@ -357,7 +357,11 @@ public struct QuantileScaler: Sendable, Equatable, Codable {
     /// positions `(rank - 0.5) / n`, clamped to the training extremes'
     /// positions — new extremes do not extrapolate past them.
     public func transform(_ number: Double) -> Double {
-        guard !number.isNaN else { return .nan }
+        // Guard also covers values decoded from Codable, which bypass
+        // the failable init: empty/non-finite training data is NaN,
+        // never a trap.
+        guard !number.isNaN, !sortedTrainingValues.isEmpty,
+              sortedTrainingValues.allSatisfy(\.isFinite) else { return .nan }
         let values = sortedTrainingValues
         let n = Double(values.count)
         if number <= values[0] { return 0.5 / n }
