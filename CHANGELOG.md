@@ -3,6 +3,14 @@
 ## Unreleased
 
 ### Added
+- Rich documentation: worked examples (docs/EXAMPLES.md), measured
+  memory-vs-time benchmarks with generated charts and tables
+  (docs/BENCHMARKS.md), precise agent contracts (docs/AGENT-GUIDE.md,
+  AGENTS.md), a generated full API index (docs/API-INDEX.md), and
+  documentation example/property tests pinning every quoted number.
+- Fixed: `QuantileScaler` decoded with empty/non-finite training
+  values returns `NaN` instead of trapping; `OnlineStatistics.merged`
+  keeps `ignoredCount` from both sides.
 
 - Memory-aware variants (`MemoryAwareNormalisations.swift`): the
   caller chooses memory vs processing. True in-place min-max,

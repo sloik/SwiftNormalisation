@@ -19,6 +19,11 @@ group/instance/RMS ML norms. Every
 method has an explicit, tested contract for the awkward inputs (degenerate ranges, infinities, `NaN`), so nothing
 silently clamps, divides by zero, or invents a value.
 
+**Documentation:** [worked examples](docs/EXAMPLES.md) ·
+[benchmarks: memory vs time](docs/BENCHMARKS.md) ·
+[agent guide: precise contracts](docs/AGENT-GUIDE.md) ·
+[full API index](docs/API-INDEX.md)
+
 ```swift
 import SwiftNormalisation
 
@@ -484,6 +489,17 @@ Normalisation.fusedZScoreClamped(values, limit: 3)
 Normalisation.minMaxNormaliseFloatInPlace(&floatValues)
 let squashed = Normalisation.sigmoidFloatNative(floatValues)
 ```
+
+![Extra memory vs time at 10M elements](docs/assets/bench-memory-vs-time.svg)
+
+![Time vs collection size](docs/assets/bench-time-vs-size.svg)
+
+![Speedup vs collection size](docs/assets/bench-speedup.svg)
+
+![Method cost at 1M elements](docs/assets/bench-method-cost.svg)
+
+Full measured comparison — methodology, tables for every method at
+1k…10M elements, and how to reproduce: [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
 
 Measured with `tools/benchmark/main.swift` (best of several runs,
 release build, 4-core Linux VM, Swift 6.2; in-place rows reset the
