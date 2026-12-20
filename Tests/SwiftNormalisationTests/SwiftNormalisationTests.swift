@@ -530,6 +530,147 @@ final class NormalisationMethodsTests: XCTestCase {
     }
 }
 
+
+final class NormalisationMoreMethodsTests: XCTestCase {
+    private let accuracy = 1e-12
+    private func assertArray(_ actual: [Double], _ expected: [Double], accuracy: Double = 1e-12) {
+        XCTAssertEqual(actual.count, expected.count)
+        for (a, e) in zip(actual, expected) { XCTAssertEqual(a, e, accuracy: accuracy) }
+    }
+    private func largeSample(count: Int = 100_003) -> [Double] {
+        var seed: UInt64 = 88172645463325252
+        return (0..<count).map { _ in
+            seed ^= seed << 13; seed ^= seed >> 7; seed ^= seed << 17
+            return Double(seed % 100000) / 100.0 + 0.5
+        }
+    }
+
+    func test_softClamps() {
+        XCTAssertEqual(Normalisation.tanh(number: 0), 0, accuracy: accuracy)
+        XCTAssertEqual(Normalisation.tanh(number: .infinity), 1, accuracy: accuracy)
+        XCTAssertEqual(Normalisation.softsign(number: 1), 0.5, accuracy: accuracy)
+        XCTAssertEqual(Normalisation.softsign(number: -3), -0.75, accuracy: accuracy)
+        XCTAssertEqual(Normalisation.softsign(number: .infinity), 1, accuracy: accuracy)
+        XCTAssertEqual(Normalisation.arctanNormalised(number: 0), 0.5, accuracy: accuracy)
+        XCTAssertEqual(Normalisation.arctanNormalised(number: 1), 0.75, accuracy: accuracy)
+        XCTAssertEqual(Normalisation.arctanNormalised(number: .infinity), 1, accuracy: accuracy)
+        XCTAssertTrue(Normalisation.softsign(number: .nan).isNaN)
+    }
+
+    func test_robustAndQuantile() {
+        XCTAssertEqual(Normalisation.quantile([1, 2, 3, 4], probability: 0.5), 2.5, accuracy: accuracy)
+        XCTAssertEqual(Normalisation.quantile([1, 2, 3, 4], probability: 0.25), 1.75, accuracy: accuracy)
+        XCTAssertTrue(Normalisation.quantile([], probability: 0.5).isNaN)
+        XCTAssertTrue(Normalisation.quantile([1], probability: 1.1).isNaN)
+        // Median 3, IQR 2 for 1...5; outlier barely matters.
+        assertArray(Normalisation.robustNormalised([1, 2, 3, 4, 5]), [-1, -0.5, 0, 0.5, 1])
+        XCTAssertEqual(Normalisation.robustScale(number: 5, median: 3, interquartileRange: 2), 1, accuracy: accuracy)
+        XCTAssertTrue(Normalisation.robustScale(number: 5, median: 3, interquartileRange: 0).isNaN)
+        XCTAssertTrue(Normalisation.robustNormalised([7, 7, 7]).allSatisfy(\.isNaN))
+        XCTAssertEqual(Normalisation.robustNormalised([]), [])
+    }
+
+    func test_winsorised() {
+        assertArray(
+            Normalisation.winsorised([0, 10, 20, 30, 100], lowerQuantile: 0, upperQuantile: 0.75),
+            [0, 10, 20, 30, 30])
+        assertArray(
+            Normalisation.winsorisedMinMaxNormalised([0, 10, 20, 30, 100], lowerQuantile: 0, upperQuantile: 0.75),
+            [0, 1.0 / 3, 2.0 / 3, 1, 1])
+        XCTAssertTrue(Normalisation.winsorised([1, 2], lowerQuantile: 0.9, upperQuantile: 0.1).allSatisfy(\.isNaN))
+        XCTAssertTrue(Normalisation.winsorisedMinMaxNormalised([7, 7]).allSatisfy(\.isNaN))
+        XCTAssertEqual(Normalisation.winsorised([]), [])
+    }
+
+    func test_rankAndQuantileTransforms() {
+        assertArray(Normalisation.rankNormalised([30, 10, 20, 20]), [1, 0, 0.5, 0.5])
+        assertArray(Normalisation.rankNormalised([7, 7]), [0.5, 0.5])
+        assertArray(Normalisation.quantileNormalisedToUniform([10, 30, 20]), [0, 1, 0.5])
+        let normal = Normalisation.quantileNormalisedToNormal([10, 20, 30])
+        XCTAssertEqual(normal[1], 0, accuracy: 1e-9)
+        XCTAssertEqual(normal[0], -normal[2], accuracy: 1e-9)
+        XCTAssertEqual(normal[2], 0.967421566101701, accuracy: 1e-8)
+        assertArray(Normalisation.quantileNormalisedToNormal([7, 7]), [0, 0])
+        XCTAssertTrue(Normalisation.rankNormalised([1, .nan]).allSatisfy(\.isNaN))
+    }
+
+    func test_vectorNormsSoftmaxMaxAbsDecimal() {
+        assertArray(Normalisation.l1Normalised([3, -1]), [0.75, -0.25])
+        assertArray(Normalisation.l2Normalised([3, 4]), [0.6, 0.8])
+        assertArray(Normalisation.unitVector([3, 4]), [0.6, 0.8])
+        assertArray(Normalisation.l1Normalised([0, 0]), [0, 0])
+        assertArray(Normalisation.l2Normalised([1e308, 1e308]),
+                    [1 / sqrt(2.0), 1 / sqrt(2.0)])
+        let probabilities = Normalisation.softmax([1000, 1001, 1002])
+        XCTAssertEqual(probabilities.reduce(0, +), 1, accuracy: accuracy)
+        XCTAssertEqual(probabilities[2] / probabilities[1], exp(1.0), accuracy: 1e-12)
+        assertArray(Normalisation.softmax([5, 5]), [0.5, 0.5])
+        assertArray(Normalisation.logSoftmax([0, 0]), [-log(2.0), -log(2.0)])
+        XCTAssertTrue(Normalisation.softmax([1, .infinity]).allSatisfy(\.isNaN))
+        assertArray(Normalisation.maxAbsNormalised([-250, 50]), [-1, 0.2])
+        assertArray(Normalisation.decimalScaled([-250, 50]), [-0.25, 0.05])
+        assertArray(Normalisation.decimalScaled([0.05]), [0.5])
+        assertArray(Normalisation.maxAbsNormalised([0, 0]), [0, 0])
+    }
+
+    func test_powerTransforms() {
+        XCTAssertEqual(Normalisation.boxCox(number: 4, lambda: 0.5), 2, accuracy: accuracy)
+        XCTAssertEqual(Normalisation.boxCox(number: exp(1.0), lambda: 0), 1, accuracy: accuracy)
+        XCTAssertTrue(Normalisation.boxCox(number: 0, lambda: 1).isNaN)
+        assertArray(Normalisation.boxCoxNormalised([1, 4, 9], lambda: 0.5), [0, 2, 4])
+        XCTAssertTrue(Normalisation.boxCoxNormalised([1, -1], lambda: 1).allSatisfy(\.isNaN))
+        XCTAssertEqual(Normalisation.yeoJohnson(number: 0, lambda: 0.5), 0, accuracy: accuracy)
+        XCTAssertEqual(Normalisation.yeoJohnson(number: 3, lambda: 0), log(4.0), accuracy: accuracy)
+        XCTAssertEqual(Normalisation.yeoJohnson(number: -3, lambda: 2), -log(4.0), accuracy: accuracy)
+        XCTAssertEqual(Normalisation.yeoJohnson(number: -1, lambda: 1), -1, accuracy: accuracy)
+        XCTAssertTrue(Normalisation.yeoJohnsonNormalised([1, .nan], lambda: 1).allSatisfy(\.isNaN))
+    }
+
+    func test_batchAndLayer() {
+        let rows = [[1.0, 3.0], [3.0, 5.0]]
+        let layer = Normalisation.layerNormalised(rows, epsilon: 0)
+        assertArray(layer[0], [-1, 1]); assertArray(layer[1], [-1, 1])
+        let batch = Normalisation.batchNormalised(rows, epsilon: 0)
+        assertArray(batch[0], [-1, -1]); assertArray(batch[1], [1, 1])
+        // Constant row/column maps to beta, not NaN.
+        assertArray(Normalisation.layerNormalised([[7, 7]], beta: 2)[0], [2, 2])
+        XCTAssertTrue(Normalisation.layerNormalised([[1], [1, 2]])[0][0].isNaN)
+        XCTAssertTrue(Normalisation.batchNormalised([[1, .nan]])[0].allSatisfy(\.isNaN))
+        XCTAssertEqual(Normalisation.layerNormalised([]), [])
+    }
+
+    func test_parallelVariantsMatchSerial() {
+        let values = largeSample()
+        XCTAssertEqual(Normalisation.parallelTanh(values), values.map { Normalisation.tanh(number: $0) })
+        XCTAssertEqual(Normalisation.parallelSoftsign(values), values.map { Normalisation.softsign(number: $0) })
+        XCTAssertEqual(Normalisation.parallelArctanNormalised(values),
+                       values.map { Normalisation.arctanNormalised(number: $0) })
+        XCTAssertEqual(Normalisation.parallelRobustNormalised(values), Normalisation.robustNormalised(values))
+        XCTAssertEqual(Normalisation.parallelWinsorisedMinMaxNormalised(values),
+                       Normalisation.winsorisedMinMaxNormalised(values))
+        XCTAssertEqual(Normalisation.parallelMaxAbsNormalised(values), Normalisation.maxAbsNormalised(values))
+        XCTAssertEqual(Normalisation.parallelDecimalScaled(values), Normalisation.decimalScaled(values))
+        XCTAssertEqual(Normalisation.parallelBoxCoxNormalised(values, lambda: 0.5),
+                       Normalisation.boxCoxNormalised(values, lambda: 0.5))
+        XCTAssertEqual(Normalisation.parallelYeoJohnsonNormalised(values, lambda: 0.5),
+                       Normalisation.yeoJohnsonNormalised(values, lambda: 0.5))
+        for (parallel, serial) in [
+            (Normalisation.parallelL1Normalised(values), Normalisation.l1Normalised(values)),
+            (Normalisation.parallelL2Normalised(values), Normalisation.l2Normalised(values)),
+            (Normalisation.parallelSoftmax(values), Normalisation.softmax(values)),
+            (Normalisation.parallelLogSoftmax(values), Normalisation.logSoftmax(values)),
+        ] {
+            for (a, e) in zip(parallel, serial) { XCTAssertEqual(a, e, accuracy: 1e-12) }
+        }
+        XCTAssertEqual(Normalisation.parallelSoftmax(values).reduce(0, +), 1, accuracy: 1e-12)
+        var poisoned = values; poisoned[poisoned.count - 1] = .nan
+        XCTAssertTrue(Normalisation.parallelSoftmax(poisoned).allSatisfy(\.isNaN))
+        XCTAssertTrue(Normalisation.parallelL2Normalised(poisoned).allSatisfy(\.isNaN))
+        let rows = (0..<200).map { row in (0..<200).map { Double(row + $0) } }
+        XCTAssertEqual(Normalisation.parallelLayerNormalised(rows), Normalisation.layerNormalised(rows))
+    }
+}
+
 fileprivate extension String.StringInterpolation {
 
     mutating func appendInterpolation(max2Trailing number: Double) {

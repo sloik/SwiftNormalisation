@@ -267,6 +267,270 @@ public enum Normalisation {
         return linearlyTransformed(values, offset: mean, factor: inverse)
     }
 
+
+    // MARK: - Soft clamps
+
+    /// Hyperbolic tangent soft clamp into `(-1, 1)`; `tanh(0) == 0`,
+    /// infinities saturate to `±1`, `NaN` stays `NaN`.
+    public static func tanh(number: Double) -> Double {
+        Foundation.tanh(number)
+    }
+
+    /// Softsign soft clamp, `x / (1 + |x|)`, into `(-1, 1)`.
+    /// It approaches its bounds more slowly than ``tanh(number:)``.
+    /// Infinities saturate to `±1`; `NaN` stays `NaN`.
+    public static func softsign(number: Double) -> Double {
+        if number.isInfinite { return number > 0 ? 1 : -1 }
+        return number / (1 + abs(number))
+    }
+
+    /// Arctangent soft clamp into `(0, 1)`: `atan(x) / pi + 0.5`.
+    /// Infinities saturate to `1`/`0`; `NaN` stays `NaN`.
+    public static func arctanNormalised(number: Double) -> Double {
+        atan(number) / Double.pi + 0.5
+    }
+
+    // MARK: - Robust, winsorised, rank and quantile normalisation
+
+    /// Robust score `(number - median) / interquartileRange`.
+    /// A non-positive or `NaN` IQR gives `NaN`; infinite IQR gives `0`
+    /// for finite inputs.
+    public static func robustScale(
+        number: Double, median: Double, interquartileRange: Double
+    ) -> Double {
+        guard interquartileRange > 0 else { return .nan }
+        return (number - median) / interquartileRange
+    }
+
+    /// Linear-interpolation quantile (the common "type 7" definition):
+    /// `probability` 0 is the minimum, 0.5 the median, 1 the maximum.
+    /// Empty/non-finite collections and probabilities outside `0...1`
+    /// (including `NaN`) give `NaN`.
+    public static func quantile(_ values: [Double], probability: Double) -> Double {
+        guard probability >= 0, probability <= 1,
+              let sorted = sortedFinite(values), !sorted.isEmpty
+        else { return .nan }
+        return quantile(sorted: sorted, probability: probability)
+    }
+
+    /// Median/IQR normalisation. Unlike min-max/z-score, a few extreme
+    /// outliers barely move the centre or scale. Empty gives `[]`;
+    /// non-finite elements or zero IQR make every element `NaN`.
+    public static func robustNormalised(_ values: [Double]) -> [Double] {
+        guard let sorted = sortedFinite(values) else { return nanArray(count: values.count) }
+        guard !sorted.isEmpty else { return [] }
+        let median = quantile(sorted: sorted, probability: 0.5)
+        let iqr = quantile(sorted: sorted, probability: 0.75)
+            - quantile(sorted: sorted, probability: 0.25)
+        guard iqr > 0 else { return nanArray(count: values.count) }
+        return linearlyTransformed(values, offset: median, factor: 1 / iqr)
+    }
+
+    /// Clamps the tails at the given quantiles, preserving order and all
+    /// non-tail values exactly. Quantiles must satisfy
+    /// `0 <= lower <= upper <= 1`; otherwise, and for non-finite elements,
+    /// every element is `NaN`. Empty gives `[]`.
+    public static func winsorised(
+        _ values: [Double], lowerQuantile: Double = 0.05, upperQuantile: Double = 0.95
+    ) -> [Double] {
+        guard let bounds = winsoriseBounds(values, lowerQuantile, upperQuantile)
+        else { return values.isEmpty ? [] : nanArray(count: values.count) }
+        return values.map { min(max($0, bounds.lower), bounds.upper) }
+    }
+
+    /// Winsorise first, then min-max normalise, so outliers land on
+    /// `0`/`1` without compressing the bulk of the data. Same invalid
+    /// input contract as ``winsorised(_:lowerQuantile:upperQuantile:)``;
+    /// a constant winsorised range gives all `NaN`.
+    public static func winsorisedMinMaxNormalised(
+        _ values: [Double], lowerQuantile: Double = 0.05, upperQuantile: Double = 0.95
+    ) -> [Double] {
+        guard let bounds = winsoriseBounds(values, lowerQuantile, upperQuantile)
+        else { return values.isEmpty ? [] : nanArray(count: values.count) }
+        guard bounds.upper > bounds.lower else { return nanArray(count: values.count) }
+        let factor = 1 / (bounds.upper - bounds.lower)
+        return values.map { (min(max($0, bounds.lower), bounds.upper) - bounds.lower) * factor }
+    }
+
+    /// Average ranks scaled to `0...1`: smallest `0`, largest `1`, ties
+    /// share their average rank. A single/constant collection gives
+    /// `0.5`s. Empty gives `[]`; non-finite elements give all `NaN`.
+    /// Sorting dominates the cost, so there is no parallel variant.
+    public static func rankNormalised(_ values: [Double]) -> [Double] {
+        guard let ranks = averageRanks(values) else {
+            return values.isEmpty ? [] : nanArray(count: values.count)
+        }
+        guard values.count > 1 else { return values.map { _ in 0.5 } }
+        let factor = 1 / Double(values.count - 1)
+        return ranks.map { ($0 - 1) * factor }
+    }
+
+    /// Quantile transform to a uniform distribution — by construction
+    /// this is ``rankNormalised(_:)`` (average ranks for ties).
+    public static func quantileNormalisedToUniform(_ values: [Double]) -> [Double] {
+        rankNormalised(values)
+    }
+
+    /// Quantile transform to a standard-normal shape: average ranks are
+    /// mapped through the inverse normal CDF at plotting positions
+    /// `(rank - 0.5) / n`, so results are always finite. A constant
+    /// collection gives `0`s. Empty/non-finite as in ``rankNormalised``.
+    public static func quantileNormalisedToNormal(_ values: [Double]) -> [Double] {
+        guard let ranks = averageRanks(values) else {
+            return values.isEmpty ? [] : nanArray(count: values.count)
+        }
+        let n = Double(values.count)
+        return ranks.map { inverseNormalCDF(($0 - 0.5) / n) }
+    }
+
+    // MARK: - Vector norms, softmax, max-abs and decimal scaling
+
+    /// Divides by the L1 norm, so absolute values sum to `1`.
+    /// The zero vector stays zero. Empty gives `[]`; any non-finite
+    /// element gives all `NaN`. Computed with max-abs prescaling, so
+    /// extreme magnitudes do not overflow.
+    public static func l1Normalised(_ values: [Double]) -> [Double] {
+        guard let scale = maxAbs(values) else { return nanArray(count: values.count) }
+        guard scale > 0 else { return values }
+        let scaledSum = values.reduce(0) { $0 + abs($1 / scale) }
+        return linearlyTransformed(values, offset: 0, factor: 1 / (scale * scaledSum))
+    }
+
+    /// Divides by the L2 (Euclidean) norm: a unit vector, preserving
+    /// direction. The zero vector stays zero. Empty/non-finite and
+    /// overflow behaviour as in ``l1Normalised(_:)``.
+    public static func l2Normalised(_ values: [Double]) -> [Double] {
+        guard let scale = maxAbs(values) else { return nanArray(count: values.count) }
+        guard scale > 0 else { return values }
+        let scaledNorm = values.reduce(0) { let x = $1 / scale; return $0 + x * x }.squareRoot()
+        return linearlyTransformed(values, offset: 0, factor: 1 / (scale * scaledNorm))
+    }
+
+    /// Alias for ``l2Normalised(_:)``.
+    public static func unitVector(_ values: [Double]) -> [Double] { l2Normalised(values) }
+
+    /// Softmax: positive weights summing to `1`, larger inputs getting
+    /// exponentially more weight. Shift-invariant and computed after
+    /// subtracting the maximum, so large logits do not overflow.
+    /// Empty gives `[]`; any non-finite element gives all `NaN`.
+    public static func softmax(_ values: [Double]) -> [Double] {
+        guard let maximum = finiteMaximum(values) else { return nanArray(count: values.count) }
+        guard !values.isEmpty else { return [] }
+        var output = values.map { exp($0 - maximum) }
+        let sum = output.reduce(0, +)
+        for index in output.indices { output[index] /= sum }
+        return output
+    }
+
+    /// Log-softmax, computed directly (not as `log(softmax)`) so very
+    /// negative results stay accurate instead of underflowing to `-inf`
+    /// through a denormal probability. Same contract as ``softmax``.
+    public static func logSoftmax(_ values: [Double]) -> [Double] {
+        guard let maximum = finiteMaximum(values) else { return nanArray(count: values.count) }
+        guard !values.isEmpty else { return [] }
+        let logSum = maximum + log(values.reduce(0) { $0 + exp($1 - maximum) })
+        return values.map { $0 - logSum }
+    }
+
+    /// Divides by the largest absolute value, mapping into `[-1, 1]`
+    /// while preserving sign and zero. The zero vector stays zero.
+    /// Empty gives `[]`; non-finite elements give all `NaN`.
+    public static func maxAbsNormalised(_ values: [Double]) -> [Double] {
+        guard let scale = maxAbs(values) else { return nanArray(count: values.count) }
+        guard scale > 0 else { return values }
+        return linearlyTransformed(values, offset: 0, factor: 1 / scale)
+    }
+
+    /// Decimal scaling: divides by the smallest power of ten that brings
+    /// the largest absolute value below `1` (e.g. `[-250, 50]` →
+    /// `[-0.25, 0.05]`). The zero vector stays zero. Empty gives `[]`;
+    /// non-finite elements give all `NaN`.
+    public static func decimalScaled(_ values: [Double]) -> [Double] {
+        guard let scale = maxAbs(values) else { return nanArray(count: values.count) }
+        guard scale > 0 else { return values }
+        let exponent = floor(log10(scale)) + 1
+        return linearlyTransformed(values, offset: 0, factor: pow(10, -exponent))
+    }
+
+    // MARK: - Power transforms
+
+    /// Box-Cox transform for positive values:
+    /// `(x^lambda - 1) / lambda`, or `log(x)` when `lambda == 0`.
+    /// Non-positive `number` or non-finite `lambda` gives `NaN`.
+    public static func boxCox(number: Double, lambda: Double) -> Double {
+        guard number > 0, lambda.isFinite else { return .nan }
+        if lambda == 0 { return log(number) }
+        return (pow(number, lambda) - 1) / lambda
+    }
+
+    /// ``boxCox(number:lambda:)`` over a collection; any non-positive or
+    /// non-finite element (or non-finite lambda) gives all `NaN`.
+    public static func boxCoxNormalised(_ values: [Double], lambda: Double) -> [Double] {
+        guard lambda.isFinite, values.allSatisfy({ $0 > 0 && $0.isFinite })
+        else { return values.isEmpty && lambda.isFinite ? [] : nanArray(count: values.count) }
+        return values.map { boxCox(number: $0, lambda: lambda) }
+    }
+
+    /// Yeo-Johnson transform: Box-Cox's extension to zero and negative
+    /// values. Non-finite `number`/`lambda` gives `NaN`.
+    public static func yeoJohnson(number: Double, lambda: Double) -> Double {
+        guard number.isFinite, lambda.isFinite else { return .nan }
+        if number >= 0 {
+            return lambda == 0 ? log1p(number) : (pow(number + 1, lambda) - 1) / lambda
+        }
+        return lambda == 2 ? -log1p(-number)
+            : -(pow(-number + 1, 2 - lambda) - 1) / (2 - lambda)
+    }
+
+    /// ``yeoJohnson(number:lambda:)`` over a collection; any non-finite
+    /// element or lambda gives all `NaN`. Empty gives `[]`.
+    public static func yeoJohnsonNormalised(_ values: [Double], lambda: Double) -> [Double] {
+        guard lambda.isFinite, values.allSatisfy(\.isFinite)
+        else { return values.isEmpty && lambda.isFinite ? [] : nanArray(count: values.count) }
+        return values.map { yeoJohnson(number: $0, lambda: lambda) }
+    }
+
+    // MARK: - Batch and layer normalisation
+
+    /// Layer normalisation: each row is centred/scaled by its own mean
+    /// and population variance, then `gamma * x + beta` is applied.
+    /// `epsilon` (finite, `>= 0`) stabilises constant rows, which map to
+    /// `beta` instead of `NaN`. Ragged rows, non-finite values or invalid
+    /// parameters give a same-shaped all-`NaN` result. Empty gives `[]`.
+    public static func layerNormalised(
+        _ rows: [[Double]], epsilon: Double = 1e-5, gamma: Double = 1, beta: Double = 0
+    ) -> [[Double]] {
+        guard validMatrix(rows, epsilon, gamma, beta) else { return nanMatrix(rows) }
+        return rows.map { normalisedRow($0, epsilon: epsilon, gamma: gamma, beta: beta) }
+    }
+
+    /// Batch normalisation: each column is centred/scaled by the
+    /// column's mean and population variance across rows, then
+    /// `gamma * x + beta` is applied. Contract as in
+    /// ``layerNormalised(_:epsilon:gamma:beta:)``.
+    public static func batchNormalised(
+        _ rows: [[Double]], epsilon: Double = 1e-5, gamma: Double = 1, beta: Double = 0
+    ) -> [[Double]] {
+        guard validMatrix(rows, epsilon, gamma, beta) else { return nanMatrix(rows) }
+        guard let columns = rows.first?.count, columns > 0 else { return rows }
+        var means = [Double](repeating: 0, count: columns)
+        for row in rows { for column in 0..<columns { means[column] += row[column] } }
+        for column in 0..<columns { means[column] /= Double(rows.count) }
+        var variances = [Double](repeating: 0, count: columns)
+        for row in rows {
+            for column in 0..<columns {
+                let difference = row[column] - means[column]
+                variances[column] += difference * difference
+            }
+        }
+        let factors = (0..<columns).map {
+            gamma / (variances[$0] / Double(rows.count) + epsilon).squareRoot()
+        }
+        return rows.map { row in
+            (0..<columns).map { (row[$0] - means[$0]) * factors[$0] + beta }
+        }
+    }
+
     // MARK: - Parallel collection normalisation
 
     /// ``minMaxNormalised(_:)`` computed across multiple threads.
@@ -443,11 +707,383 @@ public enum Normalisation {
         return output
     }
 
+
+    /// Parallel elementwise soft clamps; identical to mapping the serial
+    /// functions. Below ``parallelThreshold`` the serial map is used.
+    public static func parallelTanh(_ values: [Double], workers: Int = 0) -> [Double] {
+        parallelMap(values, workers: workers) { tanh(number: $0) }
+    }
+    public static func parallelSoftsign(_ values: [Double], workers: Int = 0) -> [Double] {
+        parallelMap(values, workers: workers) { softsign(number: $0) }
+    }
+    public static func parallelArctanNormalised(_ values: [Double], workers: Int = 0) -> [Double] {
+        parallelMap(values, workers: workers) { arctanNormalised(number: $0) }
+    }
+
+    /// Parallel robust normalisation. Median/IQR come from a serial sort;
+    /// the transform is chunked. Results match ``robustNormalised``.
+    public static func parallelRobustNormalised(_ values: [Double], workers: Int = 0) -> [Double] {
+        guard let sorted = sortedFinite(values) else { return nanArray(count: values.count) }
+        guard !sorted.isEmpty else { return [] }
+        let median = quantile(sorted: sorted, probability: 0.5)
+        let iqr = quantile(sorted: sorted, probability: 0.75)
+            - quantile(sorted: sorted, probability: 0.25)
+        guard iqr > 0 else { return nanArray(count: values.count) }
+        return parallelLinear(values, workers: workers, offset: median, factor: 1 / iqr)
+    }
+
+    /// Parallel winsorised min-max. Quantile bounds come from a serial
+    /// sort; clamping/transform is chunked and matches the serial result.
+    public static func parallelWinsorisedMinMaxNormalised(
+        _ values: [Double], lowerQuantile: Double = 0.05,
+        upperQuantile: Double = 0.95, workers: Int = 0
+    ) -> [Double] {
+        guard let bounds = winsoriseBounds(values, lowerQuantile, upperQuantile)
+        else { return values.isEmpty ? [] : nanArray(count: values.count) }
+        guard bounds.upper > bounds.lower else { return nanArray(count: values.count) }
+        let factor = 1 / (bounds.upper - bounds.lower)
+        return parallelMap(values, workers: workers) {
+            (min(max($0, bounds.lower), bounds.upper) - bounds.lower) * factor
+        }
+    }
+
+    /// Parallel L1/L2/max-abs/decimal scaling. Reductions are chunked;
+    /// L1/L2 can differ from serial in the last bits, max-abs and decimal
+    /// scaling are exact. Same contracts as the serial versions.
+    public static func parallelL1Normalised(_ values: [Double], workers: Int = 0) -> [Double] {
+        guard let scale = parallelMaxAbs(values, workers: workers)
+        else { return nanArray(count: values.count) }
+        guard scale > 0 else { return values }
+        let ranges = chunkRanges(count: values.count, workers: workers)
+        let scaledSum = parallelReduce(values, ranges: ranges) { abs($0 / scale) }
+        return parallelLinear(values, workers: workers, offset: 0,
+                              factor: 1 / (scale * scaledSum))
+    }
+    public static func parallelL2Normalised(_ values: [Double], workers: Int = 0) -> [Double] {
+        guard let scale = parallelMaxAbs(values, workers: workers)
+        else { return nanArray(count: values.count) }
+        guard scale > 0 else { return values }
+        let ranges = chunkRanges(count: values.count, workers: workers)
+        let scaledNorm = parallelReduce(values, ranges: ranges) {
+            let x = $0 / scale; return x * x
+        }.squareRoot()
+        return parallelLinear(values, workers: workers, offset: 0,
+                              factor: 1 / (scale * scaledNorm))
+    }
+    public static func parallelMaxAbsNormalised(_ values: [Double], workers: Int = 0) -> [Double] {
+        guard let scale = parallelMaxAbs(values, workers: workers)
+        else { return nanArray(count: values.count) }
+        guard scale > 0 else { return values }
+        return parallelLinear(values, workers: workers, offset: 0, factor: 1 / scale)
+    }
+    public static func parallelDecimalScaled(_ values: [Double], workers: Int = 0) -> [Double] {
+        guard let scale = parallelMaxAbs(values, workers: workers)
+        else { return nanArray(count: values.count) }
+        guard scale > 0 else { return values }
+        let exponent = floor(log10(scale)) + 1
+        return parallelLinear(values, workers: workers, offset: 0, factor: pow(10, -exponent))
+    }
+
+    /// Parallel softmax/log-softmax: chunked maximum and sum reductions,
+    /// then a chunked transform. Can differ from serial in the last bits.
+    public static func parallelSoftmax(_ values: [Double], workers: Int = 0) -> [Double] {
+        guard let maximum = parallelMaximum(values, workers: workers)
+        else { return nanArray(count: values.count) }
+        guard !values.isEmpty else { return [] }
+        let ranges = chunkRanges(count: values.count, workers: workers)
+        let sum = parallelReduce(values, ranges: ranges) { exp($0 - maximum) }
+        return parallelMap(values, workers: workers) { exp($0 - maximum) / sum }
+    }
+    public static func parallelLogSoftmax(_ values: [Double], workers: Int = 0) -> [Double] {
+        guard let maximum = parallelMaximum(values, workers: workers)
+        else { return nanArray(count: values.count) }
+        guard !values.isEmpty else { return [] }
+        let ranges = chunkRanges(count: values.count, workers: workers)
+        let logSum = maximum + log(parallelReduce(values, ranges: ranges) { exp($0 - maximum) })
+        return parallelMap(values, workers: workers) { $0 - logSum }
+    }
+
+    /// Parallel Box-Cox/Yeo-Johnson: validation and transform chunked;
+    /// identical to the serial results.
+    public static func parallelBoxCoxNormalised(
+        _ values: [Double], lambda: Double, workers: Int = 0
+    ) -> [Double] {
+        guard lambda.isFinite else { return nanArray(count: values.count) }
+        guard parallelAllSatisfy(values, workers: workers, { $0 > 0 && $0.isFinite })
+        else { return nanArray(count: values.count) }
+        return parallelMap(values, workers: workers) { boxCox(number: $0, lambda: lambda) }
+    }
+    public static func parallelYeoJohnsonNormalised(
+        _ values: [Double], lambda: Double, workers: Int = 0
+    ) -> [Double] {
+        guard lambda.isFinite else { return nanArray(count: values.count) }
+        guard parallelAllSatisfy(values, workers: workers, \.isFinite)
+        else { return nanArray(count: values.count) }
+        return parallelMap(values, workers: workers) { yeoJohnson(number: $0, lambda: lambda) }
+    }
+
+    /// Parallel layer normalisation: rows are independent and are
+    /// distributed across threads when there are enough of them.
+    public static func parallelLayerNormalised(
+        _ rows: [[Double]], epsilon: Double = 1e-5,
+        gamma: Double = 1, beta: Double = 0, workers: Int = 0
+    ) -> [[Double]] {
+        guard validMatrix(rows, epsilon, gamma, beta) else { return nanMatrix(rows) }
+        let total = rows.reduce(0) { $0 + $1.count }
+        guard total >= parallelThreshold, rows.count > 1 else {
+            return layerNormalised(rows, epsilon: epsilon, gamma: gamma, beta: beta)
+        }
+        var output = [[Double]](repeating: [], count: rows.count)
+        output.withUnsafeMutableBufferPointer { slots in
+            DispatchQueue.concurrentPerform(iterations: rows.count) { row in
+                slots[row] = normalisedRow(rows[row], epsilon: epsilon, gamma: gamma, beta: beta)
+            }
+        }
+        return output
+    }
+
     /// Collections smaller than this are normalised serially even by the
     /// parallel methods: dispatching chunks would cost more than the work.
     public static let parallelThreshold = 16_384
 
     // MARK: - Internals
+
+
+    private static func sortedFinite(_ values: [Double]) -> [Double]? {
+        guard values.allSatisfy(\.isFinite) else { return nil }
+        return values.sorted()
+    }
+
+    private static func quantile(sorted: [Double], probability: Double) -> Double {
+        let position = probability * Double(sorted.count - 1)
+        let lower = Int(floor(position))
+        let upper = min(lower + 1, sorted.count - 1)
+        return sorted[lower] + (sorted[upper] - sorted[lower]) * (position - Double(lower))
+    }
+
+    private static func winsoriseBounds(
+        _ values: [Double], _ lowerQuantile: Double, _ upperQuantile: Double
+    ) -> (lower: Double, upper: Double)? {
+        guard lowerQuantile >= 0, upperQuantile <= 1, lowerQuantile <= upperQuantile,
+              let sorted = sortedFinite(values), !sorted.isEmpty
+        else { return nil }
+        return (quantile(sorted: sorted, probability: lowerQuantile),
+                quantile(sorted: sorted, probability: upperQuantile))
+    }
+
+    /// 1-based average ranks, or nil for empty/non-finite input.
+    private static func averageRanks(_ values: [Double]) -> [Double]? {
+        guard !values.isEmpty, values.allSatisfy(\.isFinite) else { return nil }
+        let order = values.indices.sorted { values[$0] < values[$1] }
+        var ranks = [Double](repeating: 0, count: values.count)
+        var start = 0
+        while start < order.count {
+            var end = start
+            while end + 1 < order.count, values[order[end + 1]] == values[order[start]] {
+                end += 1
+            }
+            let average = Double(start + end) / 2 + 1
+            for position in start...end { ranks[order[position]] = average }
+            start = end + 1
+        }
+        return ranks
+    }
+
+    /// Largest absolute value, nil if any element is non-finite.
+    /// Empty gives 0, which callers treat as the zero vector.
+    private static func maxAbs(_ values: [Double]) -> Double? {
+        var result = 0.0
+        for value in values {
+            guard value.isFinite else { return nil }
+            result = max(result, abs(value))
+        }
+        return result
+    }
+
+    private static func finiteMaximum(_ values: [Double]) -> Double? {
+        var result = -Double.infinity
+        for value in values {
+            guard value.isFinite else { return nil }
+            result = max(result, value)
+        }
+        return values.isEmpty ? -Double.infinity : result
+    }
+
+    /// Acklam's rational approximation to the inverse normal CDF
+    /// (absolute error below 1.15e-9 over the open interval).
+    private static func inverseNormalCDF(_ p: Double) -> Double {
+        let a = [-3.969683028665376e+01, 2.209460984245205e+02,
+                 -2.759285104469687e+02, 1.383577518672690e+02,
+                 -3.066479806614716e+01, 2.506628277459239e+00]
+        let b = [-5.447609879822406e+01, 1.615858368580409e+02,
+                 -1.556989798598866e+02, 6.680131188771972e+01,
+                 -1.328068155288572e+01]
+        let c = [-7.784894002430293e-03, -3.223964580411365e-01,
+                 -2.400758277161838e+00, -2.549732539343734e+00,
+                 4.374664141464968e+00, 2.938163982698783e+00]
+        let d = [7.784695709041462e-03, 3.224671290700398e-01,
+                 2.445134137142996e+00, 3.754408661907416e+00]
+        let low = 0.02425
+        if p < low {
+            let q = (-2 * log(p)).squareRoot()
+            return (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5])
+                / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1)
+        }
+        if p > 1 - low {
+            let q = (-2 * log(1 - p)).squareRoot()
+            return -(((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5])
+                / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1)
+        }
+        let q = p - 0.5
+        let r = q * q
+        return (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q
+            / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1)
+    }
+
+    private static func validMatrix(
+        _ rows: [[Double]], _ epsilon: Double, _ gamma: Double, _ beta: Double
+    ) -> Bool {
+        guard epsilon.isFinite, epsilon >= 0, gamma.isFinite, beta.isFinite else { return false }
+        guard let columns = rows.first?.count else { return true }
+        return rows.allSatisfy { $0.count == columns && $0.allSatisfy(\.isFinite) }
+    }
+
+    private static func nanMatrix(_ rows: [[Double]]) -> [[Double]] {
+        rows.map { [Double](repeating: .nan, count: $0.count) }
+    }
+
+    private static func normalisedRow(
+        _ row: [Double], epsilon: Double, gamma: Double, beta: Double
+    ) -> [Double] {
+        guard !row.isEmpty else { return [] }
+        let mean = row.reduce(0, +) / Double(row.count)
+        let variance = row.reduce(0) { $0 + ($1 - mean) * ($1 - mean) } / Double(row.count)
+        let factor = gamma / (variance + epsilon).squareRoot()
+        return row.map { ($0 - mean) * factor + beta }
+    }
+
+    private static func parallelMap(
+        _ values: [Double], workers: Int, _ transform: @escaping (Double) -> Double
+    ) -> [Double] {
+        let ranges = chunkRanges(count: values.count, workers: workers)
+        guard ranges.count > 1 else { return values.map(transform) }
+        var output = [Double](unsafeUninitializedCapacity: values.count) { _, initialized in
+            initialized = values.count
+        }
+        values.withUnsafeBufferPointer { source in
+            output.withUnsafeMutableBufferPointer { destination in
+                guard let sourceBase = source.baseAddress,
+                      let destinationBase = destination.baseAddress
+                else { return }
+                DispatchQueue.concurrentPerform(iterations: ranges.count) { chunk in
+                    for index in ranges[chunk] {
+                        destinationBase[index] = transform(sourceBase[index])
+                    }
+                }
+            }
+        }
+        return output
+    }
+
+    private static func parallelLinear(
+        _ values: [Double], workers: Int, offset: Double, factor: Double
+    ) -> [Double] {
+        let ranges = chunkRanges(count: values.count, workers: workers)
+        guard ranges.count > 1 else {
+            return linearlyTransformed(values, offset: offset, factor: factor)
+        }
+        return linearlyTransformedInParallel(values, ranges: ranges, offset: offset, factor: factor)
+    }
+
+    private static func parallelReduce(
+        _ values: [Double], ranges: [Range<Int>], _ term: @escaping (Double) -> Double
+    ) -> Double {
+        guard ranges.count > 1 else { return values.reduce(0) { $0 + term($1) } }
+        var partials = [Double](repeating: 0, count: ranges.count)
+        values.withUnsafeBufferPointer { source in
+            partials.withUnsafeMutableBufferPointer { slots in
+                DispatchQueue.concurrentPerform(iterations: ranges.count) { chunk in
+                    var sum = 0.0
+                    for index in ranges[chunk] { sum += term(source[index]) }
+                    slots[chunk] = sum
+                }
+            }
+        }
+        return partials.reduce(0, +)
+    }
+
+    private static func parallelAllSatisfy(
+        _ values: [Double], workers: Int, _ predicate: @escaping (Double) -> Bool
+    ) -> Bool {
+        let ranges = chunkRanges(count: values.count, workers: workers)
+        guard ranges.count > 1 else { return values.allSatisfy(predicate) }
+        var flags = [Bool](repeating: true, count: ranges.count)
+        values.withUnsafeBufferPointer { source in
+            flags.withUnsafeMutableBufferPointer { slots in
+                DispatchQueue.concurrentPerform(iterations: ranges.count) { chunk in
+                    for index in ranges[chunk] where !predicate(source[index]) {
+                        slots[chunk] = false
+                        return
+                    }
+                }
+            }
+        }
+        return flags.allSatisfy { $0 }
+    }
+
+    private static func parallelMaxAbs(_ values: [Double], workers: Int) -> Double? {
+        let ranges = chunkRanges(count: values.count, workers: workers)
+        guard ranges.count > 1 else { return maxAbs(values) }
+        var partials = [Double](repeating: 0, count: ranges.count)
+        var finite = [Bool](repeating: true, count: ranges.count)
+        values.withUnsafeBufferPointer { source in
+            partials.withUnsafeMutableBufferPointer { slots in
+                finite.withUnsafeMutableBufferPointer { finiteSlots in
+                    DispatchQueue.concurrentPerform(iterations: ranges.count) { chunk in
+                        var result = 0.0
+                        for index in ranges[chunk] {
+                            let value = source[index]
+                            guard value.isFinite else {
+                                finiteSlots[chunk] = false
+                                return
+                            }
+                            result = max(result, abs(value))
+                        }
+                        slots[chunk] = result
+                    }
+                }
+            }
+        }
+        guard finite.allSatisfy({ $0 }) else { return nil }
+        return partials.max() ?? 0
+    }
+
+    private static func parallelMaximum(_ values: [Double], workers: Int) -> Double? {
+        let ranges = chunkRanges(count: values.count, workers: workers)
+        guard ranges.count > 1 else { return finiteMaximum(values) }
+        var partials = [Double](repeating: -.infinity, count: ranges.count)
+        var finite = [Bool](repeating: true, count: ranges.count)
+        values.withUnsafeBufferPointer { source in
+            partials.withUnsafeMutableBufferPointer { slots in
+                finite.withUnsafeMutableBufferPointer { finiteSlots in
+                    DispatchQueue.concurrentPerform(iterations: ranges.count) { chunk in
+                        var result = -Double.infinity
+                        for index in ranges[chunk] {
+                            let value = source[index]
+                            guard value.isFinite else {
+                                finiteSlots[chunk] = false
+                                return
+                            }
+                            result = max(result, value)
+                        }
+                        slots[chunk] = result
+                    }
+                }
+            }
+        }
+        guard finite.allSatisfy({ $0 }) else { return nil }
+        return partials.max() ?? -.infinity
+    }
 
     private static func nanArray(count: Int) -> [Double] {
         [Double](repeating: .nan, count: count)

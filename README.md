@@ -6,10 +6,11 @@ Sometimes data needs to be normalised. Use those functions for that.
 
 One small, dependency-free Swift enum — `Normalisation` — with the
 normalisations that keep coming up in practice: linear scaling between
-ranges (extrapolating or clamped), z-scores, the logistic sigmoid,
-logarithmic scaling, and whole-collection min-max / z-score
-normalisation. Every method has an explicit, tested contract for the
-awkward inputs (degenerate ranges, infinities, `NaN`), so nothing
+ranges (extrapolating or clamped), z-scores, soft clamps (sigmoid, tanh,
+softsign, arctan), logarithmic scaling, robust/winsorised/rank/quantile
+normalisation, L1/L2/max-abs/decimal scaling, softmax, Box-Cox and
+Yeo-Johnson power transforms, and batch/layer normalisation. Every
+method has an explicit, tested contract for the awkward inputs (degenerate ranges, infinities, `NaN`), so nothing
 silently clamps, divides by zero, or invents a value.
 
 ```swift
@@ -31,7 +32,15 @@ Normalisation.scaleFrom0To100(number: 90, measureRange: 80...100) // 50
 | Values spanning orders of magnitude (1…1000, file sizes, frequencies) | `logarithmicScale` | Equal ratios → equal steps |
 | Normalise a whole dataset to `0...1` | `minMaxNormalised` | Smallest → 0, largest → 1 |
 | Normalise a dataset to mean 0, sd 1 (ML features, comparisons) | `zScoreNormalised` | Standard scores of the elements |
-| A large dataset (≳ 100k elements), fast | `parallelMinMaxNormalised` / `parallelZScoreNormalised` / `parallelSigmoid` | Same results, computed across threads |
+| Outliers would squash everything else | `robustNormalised` / `winsorisedMinMaxNormalised` | Median/IQR centre, or capped tails then 0...1 |
+| Only the ordering matters | `rankNormalised` / `quantileNormalisedToUniform` | Average ranks in 0...1 |
+| Reshape a distribution to normal | `quantileNormalisedToNormal` | Ranks through the inverse normal CDF |
+| A direction, not a magnitude | `l2Normalised` / `unitVector` | Unit vector |
+| Weights that sum to 1 | `l1Normalised` / `softmax` | Shares, or exponentially weighted shares |
+| Keep sign and zero, bound by 1 | `maxAbsNormalised` / `decimalScaled` | Into [-1, 1], or below 1 by a power of ten |
+| Straighten a skewed distribution | `boxCoxNormalised` / `yeoJohnsonNormalised` | Power transform (Yeo-Johnson allows ≤ 0) |
+| ML rows / feature columns | `layerNormalised` / `batchNormalised` | Per-row / per-column mean-variance norm |
+| A large dataset (≳ 100k elements), fast | `parallel…` variants | Same contracts, computed across threads |
 
 ```mermaid
 flowchart TD
@@ -156,6 +165,66 @@ instead, so values below average go negative and the outlier stands out
 as a large positive score. It uses the population standard deviation
 (dividing by `n`), and the result has mean `0` and population sd `1`.
 
+## Outliers, ranks and distributions
+
+`robustNormalised` centres on the median and scales by the interquartile
+range, so one extreme value cannot compress the rest. `winsorised` caps
+the tails at chosen quantiles; `winsorisedMinMaxNormalised` then maps to
+`0...1`. `rankNormalised` (average ranks, ties shared) keeps only the
+ordering, and the quantile transforms map ranks to a uniform or a
+standard-normal shape:
+
+![min-max compresses the bulk under an outlier; robust and winsorised keep its spread](docs/assets/robust-outlier.svg)
+
+```swift
+Normalisation.robustNormalised([1, 2, 3, 4, 5])            // [-1, -0.5, 0, 0.5, 1]
+Normalisation.winsorised([0, 10, 20, 30, 100],
+                         lowerQuantile: 0, upperQuantile: 0.75) // [0, 10, 20, 30, 30]
+Normalisation.rankNormalised([30, 10, 20, 20])             // [1, 0, 0.5, 0.5]
+Normalisation.quantileNormalisedToNormal([10, 20, 30])     // ≈ [-0.967, 0, 0.967]
+Normalisation.quantile([1, 2, 3, 4], probability: 0.5)     // 2.5 (median)
+```
+
+## Soft clamps, vectors and softmax
+
+Besides `sigmoid`, there are `tanh` and `softsign` into `(-1, 1)` and
+`arctanNormalised` into `(0, 1)` — same idea, different approach to the
+bounds. For vectors: `l1Normalised` (absolute values sum to 1),
+`l2Normalised`/`unitVector` (length 1), `maxAbsNormalised` (into
+`[-1, 1]`, sign and zero preserved) and `decimalScaled` (below 1 by a
+power of ten). `softmax` turns scores into positive weights summing to
+1; `logSoftmax` is its numerically direct logarithm.
+
+![tanh, softsign, arctanNormalised and sigmoid soft clamps compared](docs/assets/soft-clamps.svg)
+
+```swift
+Normalisation.tanh(number: 1)                 // ≈ 0.762
+Normalisation.softsign(number: 1)             // 0.5
+Normalisation.arctanNormalised(number: 1)     // 0.75
+Normalisation.l1Normalised([3, -1])           // [0.75, -0.25]
+Normalisation.l2Normalised([3, 4])            // [0.6, 0.8]
+Normalisation.maxAbsNormalised([-250, 50])    // [-1, 0.2]
+Normalisation.decimalScaled([-250, 50])       // [-0.25, 0.05]
+Normalisation.softmax([1, 2, 3])              // ≈ [0.090, 0.245, 0.665]
+```
+
+## Power transforms and ML norms
+
+`boxCox` (positive values) and `yeoJohnson` (any finite values) pull in
+a long tail; `lambda: 0` is the logarithmic member of each family.
+`layerNormalised` normalises each row by its own mean/variance,
+`batchNormalised` each column across rows — both with `epsilon`,
+`gamma` and `beta`, and constant rows/columns map to `beta`, not `NaN`.
+
+![Box-Cox and Yeo-Johnson power transforms pulling in a right tail](docs/assets/power-transforms.svg)
+
+```swift
+Normalisation.boxCoxNormalised([1, 4, 9], lambda: 0.5)   // [0, 2, 4]
+Normalisation.yeoJohnson(number: -3, lambda: 2)          // ≈ -1.386
+Normalisation.layerNormalised([[1, 3], [3, 5]], epsilon: 0) // [[-1, 1], [-1, 1]]
+Normalisation.batchNormalised([[1, 3], [3, 5]], epsilon: 0) // [[-1, -1], [1, 1]]
+```
+
 ## Performance: large collections, many threads
 
 Normalising a collection is two streaming passes (statistics, then the
@@ -174,11 +243,13 @@ let normalised = Normalisation.parallelZScoreNormalised(bigDataset)
 let squashed = Normalisation.parallelSigmoid(bigDataset, workers: 8)
 ```
 
-- `parallelMinMaxNormalised` and `parallelSigmoid` return **exactly**
-  the serial results, element for element — bounds are exact and each
-  element is independent. `parallelZScoreNormalised` reduces per chunk,
-  so it can differ from serial in the last bits (deterministic for a
-  fixed worker count).
+- Parallel variants exist wherever the work is elementwise or a chunked
+  reduction: min-max, z-score, sigmoid/tanh/softsign/arctan, robust,
+  winsorised min-max, L1/L2, max-abs, decimal, softmax/log-softmax,
+  Box-Cox, Yeo-Johnson and layer normalisation. Elementwise and
+  exact-bound variants return **exactly** the serial results; chunked
+  sum reductions (z-score, L1/L2, softmax) can differ in the last bits.
+  Rank/quantile transforms sort, so they stay serial.
 - `workers: 0` (the default) uses the number of active processors.
 - Below `Normalisation.parallelThreshold` (16 384 elements) the parallel
   methods quietly use the serial path — dispatch would cost more than
@@ -237,6 +308,14 @@ And for the other methods:
   bounds; anything else (or a degenerate measure range) is `NaN`. A
   degenerate scale range still gives that constant. The result is not
   clamped, and does not depend on the logarithm base.
+- Robust normalisation needs a positive IQR; winsorising needs
+  `0 <= lowerQuantile <= upperQuantile <= 1`; rank/quantile ties share
+  average ranks, a constant collection ranks `0.5` (uniform) / `0`
+  (normal). L1/L2/max-abs/decimal keep the zero vector at zero; softmax
+  of a constant collection is uniform. Box-Cox needs positive values,
+  Yeo-Johnson any finite values; batch/layer need rectangular finite
+  rows and finite `epsilon >= 0`, `gamma`, `beta`, else same-shaped
+  `NaN`s. Invalid collection inputs otherwise give all-`NaN` results.
 - Collection methods return `[]` for `[]`. A constant collection has no
   interval (min-max) or no spread (z-score), so every element is `NaN`;
   a non-finite element makes every element `NaN`, because the range /

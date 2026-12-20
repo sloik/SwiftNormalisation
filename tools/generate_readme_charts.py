@@ -274,9 +274,111 @@ def collections():
     print("wrote", os.path.normpath(path))
 
 
+def soft_clamps():
+    chart = Chart(640, 360, (-4, 4), (-1.1, 1.1),
+                  "input", "output",
+                  [-4, -2, 0, 2, 4], [-1, -0.5, 0, 0.5, 1],
+                  "Soft clamps: tanh, softsign, arctan and sigmoid")
+    chart.series(sampled(math.tanh, -4, 4, steps=240), BLUE, "tanh")
+    chart.series(sampled(lambda x: x / (1 + abs(x)), -4, 4, steps=240),
+                 ORANGE, "softsign", dashed=True)
+    chart.series(sampled(lambda x: math.atan(x) / math.pi + 0.5, -4, 4, steps=240),
+                 PURPLE, "arctanNormalised (0...1)")
+    chart.series(sampled(sigmoid, -4, 4, steps=240), GREEN, "sigmoid (0...1)")
+    chart.save("soft-clamps.svg")
+
+
+def robust_outlier():
+    # One outlier: min-max compresses the bulk, robust keeps its spread,
+    # winsorised min-max caps the outlier at 1.
+    values = [10, 12, 14, 16, 100]
+    lowest, highest = min(values), max(values)
+    min_max = [scale(v, lowest, highest, 0, 1) for v in values]
+    ordered = sorted(values)
+    def quantile(probability):
+        position = probability * (len(ordered) - 1)
+        lower = int(math.floor(position))
+        upper = min(lower + 1, len(ordered) - 1)
+        return ordered[lower] + (ordered[upper] - ordered[lower]) * (position - lower)
+    median, iqr = quantile(0.5), quantile(0.75) - quantile(0.25)
+    robust = [(v - median) / iqr for v in values]
+    cap = quantile(0.75)
+    winsorised = [scale(min(v, cap), lowest, cap, 0, 1) for v in values]
+
+    width, height = 640, 380
+    left, right, top, bottom = 56, width - 16, 54, height - 44
+    y0, y1 = -1.6, 3.4
+    def py(y):
+        return bottom - (y - y0) / (y1 - y0) * (bottom - top)
+    parts = [
+        f"<svg xmlns='http://www.w3.org/2000/svg' width='{width}' height='{height}' "
+        f"viewBox='0 0 {width} {height}' role='img' "
+        "aria-label='min-max, robust and winsorised min-max with an outlier'>",
+        "<title>Outlier handling: [10, 12, 14, 16, 100]</title>",
+        f"<text x='{width / 2}' y='20' text-anchor='middle' font-size='14' "
+        f"font-weight='600' fill='{AXIS}' {FONT}>"
+        "One outlier, three answers: [10, 12, 14, 16, 100]</text>",
+    ]
+    for tick in (-1, 0, 1, 2, 3):
+        parts.append(
+            f"<line x1='{left}' y1='{py(tick):.1f}' x2='{right}' y2='{py(tick):.1f}' "
+            f"stroke='{GRID}' stroke-opacity='{GRID_OPACITY}'/>"
+            f"<text x='{left - 6}' y='{py(tick) + 4:.1f}' text-anchor='end' "
+            f"font-size='11' fill='{AXIS}' {FONT}>{tick:g}</text>")
+    legend = [(BLUE, "min-max"), (GREEN, "robust"), (ORANGE, "winsorised min-max")]
+    for i, (colour, label) in enumerate(legend):
+        x = left + 12 + i * 150
+        parts.append(
+            f"<line x1='{x}' y1='{top - 16}' x2='{x + 22}' y2='{top - 16}' "
+            f"stroke='{colour}' stroke-width='10'/>"
+            f"<text x='{x + 28}' y='{top - 12}' font-size='11' fill='{AXIS}' {FONT}>{label}</text>")
+    group_width = (right - left) / len(values)
+    bar_width = 24
+    for i, value in enumerate(values):
+        centre = left + group_width * (i + 0.5)
+        for j, (result, colour) in enumerate(
+                zip((min_max[i], robust[i], winsorised[i]), (BLUE, GREEN, ORANGE))):
+            x = centre + (j - 1.5) * (bar_width + 3) + 1.5
+            parts.append(
+                f"<rect x='{x:.1f}' y='{py(max(result, 0)):.1f}' width='{bar_width}' "
+                f"height='{abs(py(result) - py(0)):.1f}' fill='{colour}'/>"
+                f"<text x='{x + bar_width / 2:.1f}' "
+                f"y='{py(result) - 5 if result >= 0 else py(result) + 14:.1f}' "
+                f"text-anchor='middle' font-size='10' fill='{AXIS}' {FONT}>{result:.2f}</text>")
+        parts.append(
+            f"<text x='{centre:.1f}' y='{bottom + 16}' text-anchor='middle' "
+            f"font-size='12' fill='{AXIS}' {FONT}>{value}</text>")
+    parts.append(
+        f"<line x1='{left}' y1='{py(0):.1f}' x2='{right}' y2='{py(0):.1f}' stroke='{AXIS}'/>"
+        f"<text x='{(left + right) / 2}' y='{height - 6}' text-anchor='middle' "
+        f"font-size='12' fill='{AXIS}' {FONT}>original value</text></svg>")
+    path = os.path.join(OUT, "robust-outlier.svg")
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write("\n".join(parts) + "\n")
+    print("wrote", os.path.normpath(path))
+
+
+def power_transforms():
+    chart = Chart(640, 360, (0, 16), (-0.2, 4.4),
+                  "input", "transformed",
+                  [0, 4, 8, 12, 16], [0, 1, 2, 3, 4],
+                  "Power transforms pull in a long right tail")
+    chart.series(sampled(lambda x: 2 * (math.sqrt(x + 1) - 1), 0, 16, steps=240),
+                 BLUE, "Yeo-Johnson lambda=0.5 (also negative x)")
+    chart.series(sampled(lambda x: 2 * (math.sqrt(x) - 1) if x > 0 else -2,
+                         0.01, 16, steps=240),
+                 ORANGE, "Box-Cox lambda=0.5 (positive x)", dashed=True)
+    chart.series(sampled(lambda x: math.log1p(x), 0, 16, steps=240),
+                 GREEN, "Yeo-Johnson lambda=0 (log1p)")
+    chart.save("power-transforms.svg")
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     linear_vs_clamped()
     sigmoid_and_zscore()
     logarithmic_vs_linear()
     collections()
+    soft_clamps()
+    robust_outlier()
+    power_transforms()
