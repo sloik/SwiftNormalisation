@@ -289,27 +289,184 @@ final class NormalisationContractTests: XCTestCase {
     }
 }
 
-fileprivate let formatter: NumberFormatter = {
-    let form = NumberFormatter()
+final class NormalisationMethodsTests: XCTestCase {
 
-    form.numberStyle = .decimal
-    form.usesSignificantDigits = false
-    form.roundingMode = .down
-    form.minimumFractionDigits = 2
-    form.maximumFractionDigits = 2
-    form.decimalSeparator = "."
+    private let accuracy = 1e-12
 
-    return form
-}()
+    func test_clampedScale() {
+        // Inside the range it agrees with scale.
+        XCTAssertEqual(
+            Normalisation.clampedScale(number: 90, minMeasure: 80, maxMeasure: 100, minScale: 0, maxScale: 100),
+            50, accuracy: accuracy)
+        // Outside it stops at the bounds instead of extrapolating.
+        XCTAssertEqual(
+            Normalisation.clampedScale(number: 110, minMeasure: 80, maxMeasure: 100, minScale: 0, maxScale: 100),
+            100, accuracy: accuracy)
+        XCTAssertEqual(
+            Normalisation.clampedScale(number: 70, minMeasure: 80, maxMeasure: 100, minScale: 0, maxScale: 100),
+            0, accuracy: accuracy)
+        // Reversed scale: the clamp bounds follow the scale, not the input.
+        XCTAssertEqual(
+            Normalisation.clampedScale(number: 15, minMeasure: 0, maxMeasure: 10, minScale: 100, maxScale: 0),
+            0, accuracy: accuracy)
+        XCTAssertEqual(
+            Normalisation.clampedScale(number: -5, minMeasure: 0, maxMeasure: 10, minScale: 100, maxScale: 0),
+            100, accuracy: accuracy)
+        // Reversed measure range.
+        XCTAssertEqual(
+            Normalisation.clampedScale(number: 110, minMeasure: 100, maxMeasure: 80, minScale: 0, maxScale: 100),
+            0, accuracy: accuracy)
+        // Degenerate ranges keep the scale contract; clamping does not
+        // turn NaN into a bound.
+        XCTAssertTrue(
+            Normalisation.clampedScale(number: 5, minMeasure: 5, maxMeasure: 5, minScale: 0, maxScale: 100).isNaN)
+        XCTAssertEqual(
+            Normalisation.clampedScale(number: 5, minMeasure: 0, maxMeasure: 10, minScale: 42, maxScale: 42),
+            42, accuracy: accuracy)
+        // Infinities clamp to the corresponding bound; NaN stays NaN.
+        XCTAssertEqual(
+            Normalisation.clampedScale(number: .infinity, minMeasure: 0, maxMeasure: 10, minScale: 0, maxScale: 100),
+            100, accuracy: accuracy)
+        XCTAssertEqual(
+            Normalisation.clampedScale(number: -.infinity, minMeasure: 0, maxMeasure: 10, minScale: 0, maxScale: 100),
+            0, accuracy: accuracy)
+        XCTAssertTrue(
+            Normalisation.clampedScale(number: .nan, minMeasure: 0, maxMeasure: 10, minScale: 0, maxScale: 100).isNaN)
+    }
+
+    func test_clampedHelpers() {
+        XCTAssertEqual(Normalisation.clampedScaleFrom0To1(number: 90, from: 80, to: 100), 0.5, accuracy: accuracy)
+        XCTAssertEqual(Normalisation.clampedScaleFrom0To1(number: 110, from: 80, to: 100), 1, accuracy: accuracy)
+        XCTAssertEqual(Normalisation.clampedScaleFrom0To1(number: 70, from: 80, to: 100), 0, accuracy: accuracy)
+        XCTAssertEqual(Normalisation.clampedScaleFrom0To1(number: 110, from: 100, to: 80), 0, accuracy: accuracy)
+        XCTAssertTrue(Normalisation.clampedScaleFrom0To1(number: 5, from: 5, to: 5).isNaN)
+
+        XCTAssertEqual(Normalisation.clampedScaleFrom0To100(number: 90, measureRange: 80...100), 50, accuracy: accuracy)
+        XCTAssertEqual(Normalisation.clampedScaleFrom0To100(number: 110, measureRange: 80...100), 100, accuracy: accuracy)
+        XCTAssertEqual(Normalisation.clampedScaleFrom0To100(number: 70, measureRange: 80...100), 0, accuracy: accuracy)
+        XCTAssertTrue(Normalisation.clampedScaleFrom0To100(number: 5, measureRange: 5...5).isNaN)
+    }
+
+    func test_zScore() {
+        XCTAssertEqual(Normalisation.zScore(number: 10, mean: 10, standardDeviation: 2), 0, accuracy: accuracy)
+        XCTAssertEqual(Normalisation.zScore(number: 14, mean: 10, standardDeviation: 2), 2, accuracy: accuracy)
+        XCTAssertEqual(Normalisation.zScore(number: 7, mean: 10, standardDeviation: 2), -1.5, accuracy: accuracy)
+        // No positive scale, no score — even at the mean.
+        XCTAssertTrue(Normalisation.zScore(number: 10, mean: 10, standardDeviation: 0).isNaN)
+        XCTAssertTrue(Normalisation.zScore(number: 12, mean: 10, standardDeviation: 0).isNaN)
+        XCTAssertTrue(Normalisation.zScore(number: 12, mean: 10, standardDeviation: -2).isNaN)
+        XCTAssertTrue(Normalisation.zScore(number: 12, mean: 10, standardDeviation: .nan).isNaN)
+        XCTAssertEqual(Normalisation.zScore(number: 12, mean: 10, standardDeviation: .infinity), 0, accuracy: accuracy)
+        XCTAssertTrue(Normalisation.zScore(number: .nan, mean: 10, standardDeviation: 2).isNaN)
+    }
+
+    func test_sigmoid() {
+        XCTAssertEqual(Normalisation.sigmoid(number: 0), 0.5, accuracy: accuracy)
+        XCTAssertEqual(Normalisation.sigmoid(number: 1), 1 / (1 + exp(-1.0)), accuracy: accuracy)
+        XCTAssertEqual(Normalisation.sigmoid(number: -1), 1 - Normalisation.sigmoid(number: 1), accuracy: accuracy)
+        // Bounded and monotone, saturating without overflow.
+        XCTAssertEqual(Normalisation.sigmoid(number: 1000), 1, accuracy: accuracy)
+        XCTAssertEqual(Normalisation.sigmoid(number: -1000), 0, accuracy: accuracy)
+        XCTAssertEqual(Normalisation.sigmoid(number: .infinity), 1, accuracy: accuracy)
+        XCTAssertEqual(Normalisation.sigmoid(number: -.infinity), 0, accuracy: accuracy)
+        XCTAssertTrue(Normalisation.sigmoid(number: .nan).isNaN)
+        let inputs = stride(from: -10.0, through: 10.0, by: 0.5).map { Normalisation.sigmoid(number: $0) }
+        XCTAssertEqual(inputs, inputs.sorted())
+        XCTAssertTrue(inputs.allSatisfy { $0 > 0 && $0 < 1 })
+    }
+
+    func test_logarithmicScale() {
+        // Equal ratios, equal steps: 1, 10, 100, 1000 over 1...1000.
+        XCTAssertEqual(
+            Normalisation.logarithmicScale(number: 1, minMeasure: 1, maxMeasure: 1000, minScale: 0, maxScale: 3),
+            0, accuracy: accuracy)
+        XCTAssertEqual(
+            Normalisation.logarithmicScale(number: 10, minMeasure: 1, maxMeasure: 1000, minScale: 0, maxScale: 3),
+            1, accuracy: accuracy)
+        XCTAssertEqual(
+            Normalisation.logarithmicScale(number: 100, minMeasure: 1, maxMeasure: 1000, minScale: 0, maxScale: 3),
+            2, accuracy: accuracy)
+        XCTAssertEqual(
+            Normalisation.logarithmicScale(number: 1000, minMeasure: 1, maxMeasure: 1000, minScale: 0, maxScale: 3),
+            3, accuracy: accuracy)
+        // Geometric midpoint maps to the scale midpoint, unlike linear.
+        XCTAssertEqual(
+            Normalisation.logarithmicScale(number: 10, minMeasure: 1, maxMeasure: 100, minScale: 0, maxScale: 100),
+            50, accuracy: accuracy)
+        // Reversed measure bounds reverse the mapping; no clamping.
+        XCTAssertEqual(
+            Normalisation.logarithmicScale(number: 10, minMeasure: 100, maxMeasure: 1, minScale: 0, maxScale: 100),
+            50, accuracy: accuracy)
+        XCTAssertEqual(
+            Normalisation.logarithmicScale(number: 10000, minMeasure: 1, maxMeasure: 100, minScale: 0, maxScale: 2),
+            4, accuracy: accuracy)
+        // Non-positive inputs and degenerate measure range are NaN;
+        // degenerate scale range is the constant, as in scale.
+        XCTAssertTrue(
+            Normalisation.logarithmicScale(number: 0, minMeasure: 1, maxMeasure: 100, minScale: 0, maxScale: 1).isNaN)
+        XCTAssertTrue(
+            Normalisation.logarithmicScale(number: -5, minMeasure: 1, maxMeasure: 100, minScale: 0, maxScale: 1).isNaN)
+        XCTAssertTrue(
+            Normalisation.logarithmicScale(number: 5, minMeasure: 0, maxMeasure: 100, minScale: 0, maxScale: 1).isNaN)
+        XCTAssertTrue(
+            Normalisation.logarithmicScale(number: 5, minMeasure: 5, maxMeasure: 5, minScale: 0, maxScale: 1).isNaN)
+        XCTAssertEqual(
+            Normalisation.logarithmicScale(number: 5, minMeasure: 1, maxMeasure: 100, minScale: 42, maxScale: 42),
+            42, accuracy: accuracy)
+    }
+
+    func test_minMaxNormalised() {
+        XCTAssertEqual(Normalisation.minMaxNormalised([]), [])
+        let normalised = Normalisation.minMaxNormalised([10, 20, 30, 60])
+        XCTAssertEqual(normalised.count, 4)
+        XCTAssertEqual(normalised[0], 0, accuracy: accuracy)
+        XCTAssertEqual(normalised[1], 0.2, accuracy: accuracy)
+        XCTAssertEqual(normalised[2], 0.4, accuracy: accuracy)
+        XCTAssertEqual(normalised[3], 1, accuracy: accuracy)
+        // Order of the input is preserved, extremes included.
+        XCTAssertEqual(
+            Normalisation.minMaxNormalised([60, 10]),
+            [1, 0])
+        // Constant collection: no interval, all NaN.
+        XCTAssertTrue(Normalisation.minMaxNormalised([7, 7, 7]).allSatisfy(\.isNaN))
+        XCTAssertTrue(Normalisation.minMaxNormalised([7]).allSatisfy(\.isNaN))
+        // Any non-finite element poisons the range.
+        XCTAssertTrue(Normalisation.minMaxNormalised([1, .nan, 3]).allSatisfy(\.isNaN))
+        XCTAssertTrue(Normalisation.minMaxNormalised([1, .infinity]).allSatisfy(\.isNaN))
+    }
+
+    func test_zScoreNormalised() {
+        XCTAssertEqual(Normalisation.zScoreNormalised([]), [])
+        // Mean 5, population standard deviation 2.
+        let normalised = Normalisation.zScoreNormalised([2, 4, 4, 4, 5, 5, 7, 9])
+        XCTAssertEqual(normalised.count, 8)
+        XCTAssertEqual(normalised[0], -1.5, accuracy: accuracy)
+        XCTAssertEqual(normalised[4], 0, accuracy: accuracy)
+        XCTAssertEqual(normalised[7], 2, accuracy: accuracy)
+        // Result has mean 0 and population standard deviation 1.
+        let mean = normalised.reduce(0, +) / Double(normalised.count)
+        XCTAssertEqual(mean, 0, accuracy: accuracy)
+        let variance = normalised.map { ($0 - mean) * ($0 - mean) }.reduce(0, +) / Double(normalised.count)
+        XCTAssertEqual(variance.squareRoot(), 1, accuracy: accuracy)
+        // Constant and non-finite collections are all NaN.
+        XCTAssertTrue(Normalisation.zScoreNormalised([7, 7, 7]).allSatisfy(\.isNaN))
+        XCTAssertTrue(Normalisation.zScoreNormalised([1, .nan, 3]).allSatisfy(\.isNaN))
+        XCTAssertTrue(Normalisation.zScoreNormalised([1, .infinity]).allSatisfy(\.isNaN))
+        // Large values with a small spread do not overflow.
+        let large = Normalisation.zScoreNormalised([1e308, 1e308])
+        XCTAssertTrue(large.allSatisfy(\.isNaN)) // constant, not inf
+    }
+}
 
 fileprivate extension String.StringInterpolation {
 
     mutating func appendInterpolation(max2Trailing number: Double) {
-
-       formatter
-            .string(from: .init(value: number) )
-            .map { formattedNumber in
-                self.appendLiteral( formattedNumber )
-            }
+        // Truncate towards zero to two fraction digits, then format with a
+        // fixed precision. NumberFormatter is not used here: its rounding
+        // and fraction-digit handling differ between Darwin Foundation and
+        // swift-corelibs-foundation on Linux, which made these snapshots
+        // platform-dependent.
+        let truncated = (number * 100).rounded(.towardZero) / 100
+        self.appendLiteral(String(format: "%.2f", truncated))
     }
 }
