@@ -854,7 +854,7 @@ public enum Normalisation {
         return values.sorted()
     }
 
-    private static func quantile(sorted: [Double], probability: Double) -> Double {
+    static func quantile(sorted: [Double], probability: Double) -> Double {
         let position = probability * Double(sorted.count - 1)
         let lower = Int(floor(position))
         let upper = min(lower + 1, sorted.count - 1)
@@ -911,7 +911,7 @@ public enum Normalisation {
 
     /// Acklam's rational approximation to the inverse normal CDF
     /// (absolute error below 1.15e-9 over the open interval).
-    private static func inverseNormalCDF(_ p: Double) -> Double {
+    static func inverseNormalCDF(_ p: Double) -> Double {
         let a = [-3.969683028665376e+01, 2.209460984245205e+02,
                  -2.759285104469687e+02, 1.383577518672690e+02,
                  -3.066479806614716e+01, 2.506628277459239e+00]
