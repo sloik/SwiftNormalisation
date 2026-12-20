@@ -87,13 +87,13 @@ class Chart:
     def py(self, y):
         return self.bottom - (y - self.y0) / (self.y1 - self.y0) * (self.bottom - self.top)
 
-    def series(self, points, colour, label, dashed=False):
+    def series(self, points, colour, label, dashed=False, width=2.5):
         path = " ".join(
             f"{'M' if i == 0 else 'L'}{self.px(x):.1f},{self.py(y):.1f}"
             for i, (x, y) in enumerate(points))
         dash = " stroke-dasharray='5,4'" if dashed else ""
         self.parts.append(
-            f"<path d='{path}' fill='none' stroke='{colour}' stroke-width='2.5'{dash}/>")
+            f"<path d='{path}' fill='none' stroke='{colour}' stroke-width='{width}'{dash}/>")
         lx = self.left + 12
         self.parts.append(
             f"<line x1='{lx}' y1='{self.legend_y}' x2='{lx + 22}' y2='{self.legend_y}' "
@@ -107,6 +107,17 @@ class Chart:
             f"<circle cx='{self.px(x):.1f}' cy='{self.py(y):.1f}' r='4' fill='{colour}'/>"
             f"<text x='{self.px(x) + 8:.1f}' y='{self.py(y) - 8:.1f}' font-size='11' "
             f"fill='{AXIS}' {FONT}>{label}</text>")
+
+    def annotation(self, x, y, text, anchor="middle"):
+        self.parts.append(
+            f"<text x='{self.px(x):.1f}' y='{self.py(y):.1f}' text-anchor='{anchor}' "
+            f"font-size='11' fill='{AXIS}' {FONT}>{text}</text>")
+
+    def asymptote(self, y, label, label_dy=0.045):
+        self.parts.append(
+            f"<line x1='{self.left}' y1='{self.py(y):.1f}' x2='{self.right}' "
+            f"y2='{self.py(y):.1f}' stroke='{AXIS}' stroke-dasharray='2,4'/>")
+        self.annotation(self.x1 - 0.15, y + label_dy, label, anchor="end")
 
     def save(self, name):
         self.parts.append("</svg>")
@@ -137,15 +148,52 @@ def linear_vs_clamped():
 
 
 def sigmoid_and_zscore():
-    chart = Chart(640, 360, (-6, 6), (-3.2, 3.2),
-                  "input", "output",
-                  [-6, -4, -2, 0, 2, 4, 6], [-3, -2, -1, 0, 1, 2, 3],
-                  "sigmoid soft-clamps into (0, 1); zScore is unbounded")
-    chart.series(sampled(lambda x: x / 2, -6, 6), PURPLE,
-                 "zScore (mean 0, sd 2)")
-    chart.series(sampled(sigmoid, -6, 6), GREEN, "sigmoid")
-    chart.marker(0, 0.5, GREEN, "0 → 0.5")
-    chart.save("sigmoid-zscore.svg")
+    """Two stacked panels sharing the input axis.
+
+    One shared axis squashed the sigmoid's S flat (its whole output range
+    is 0...1 against the z-score's unbounded line), so each method gets
+    its own panel: the sigmoid fills its panel and the S shape, the
+    asymptotes and the steep middle are what you see.
+    """
+    top = Chart(640, 320, (-8, 8), (-0.08, 1.08),
+                "input", "sigmoid output",
+                [-8, -6, -4, -2, 0, 2, 4, 6, 8],
+                [0, 0.25, 0.5, 0.75, 1],
+                "sigmoid: the S-curve soft-clamps into (0, 1)")
+    top.asymptote(1, "approaches 1, never reaches it", label_dy=-0.075)
+    top.asymptote(0, "approaches 0")
+    top.series(sampled(sigmoid, -8, 8, steps=240), GREEN, "sigmoid", width=3.5)
+    top.marker(-4, sigmoid(-4), GREEN, "-4 \u2192 0.018")
+    top.marker(0, 0.5, GREEN, "0 \u2192 0.5 (steepest here)")
+    top.marker(4, sigmoid(4), GREEN, "4 \u2192 0.982")
+
+    bottom = Chart(640, 230, (-8, 8), (-3.2, 3.2),
+                   "input", "z-score output",
+                   [-8, -6, -4, -2, 0, 2, 4, 6, 8],
+                   [-3, -2, -1, 0, 1, 2, 3],
+                   "zScore (mean 0, sd 2): a straight line, unbounded")
+    bottom.series(sampled(lambda x: x / 2, -8, 8), PURPLE, "zScore")
+    bottom.marker(4, 2, PURPLE, "4 \u2192 2 sd above the mean")
+
+    width, height = 640, 320 + 230
+    parts = [
+        f"<svg xmlns='http://www.w3.org/2000/svg' width='{width}' height='{height}' "
+        f"viewBox='0 0 {width} {height}' role='img' "
+        "aria-label='sigmoid S-curve soft-clamping into (0, 1), above the "
+        "unbounded zScore line'>",
+        "<title>sigmoid soft-clamps into (0, 1); zScore is unbounded</title>",
+    ]
+    # Each panel's own <svg> wrapper is dropped; its drawing is grouped
+    # and the lower panel shifted below the upper one.
+    for chart, offset in ((top, 0), (bottom, 320)):
+        parts.append(f"<g transform='translate(0,{offset})'>")
+        parts.extend(chart.parts[2:])  # skip <svg> and <title>
+        parts.append("</g>")
+    parts.append("</svg>")
+    path = os.path.join(OUT, "sigmoid-zscore.svg")
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write("\n".join(parts) + "\n")
+    print("wrote", os.path.normpath(path))
 
 
 def logarithmic_vs_linear():

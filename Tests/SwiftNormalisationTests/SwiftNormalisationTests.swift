@@ -456,6 +456,78 @@ final class NormalisationMethodsTests: XCTestCase {
         let large = Normalisation.zScoreNormalised([1e308, 1e308])
         XCTAssertTrue(large.allSatisfy(\.isNaN)) // constant, not inf
     }
+
+    /// Deterministic pseudo-random data, large enough to take the
+    /// parallel path (above `Normalisation.parallelThreshold`).
+    private func largeSample(count: Int = 100_003) -> [Double] {
+        var seed: UInt64 = 88172645463325252
+        return (0..<count).map { _ in
+            seed ^= seed << 13; seed ^= seed >> 7; seed ^= seed << 17
+            return Double(seed % 100000) / 100.0 - 500
+        }
+    }
+
+    func test_parallelMinMaxNormalised_matchesSerialExactly() {
+        let values = largeSample()
+        let serial = Normalisation.minMaxNormalised(values)
+        for workers in [0, 1, 2, 7] {
+            XCTAssertEqual(
+                Normalisation.parallelMinMaxNormalised(values, workers: workers),
+                serial, "workers: \(workers)")
+        }
+        XCTAssertEqual(serial.min(), 0)
+        XCTAssertEqual(serial.max(), 1)
+    }
+
+    func test_parallelZScoreNormalised_matchesSerialApproximately() {
+        let values = largeSample()
+        let serial = Normalisation.zScoreNormalised(values)
+        for workers in [0, 1, 2, 7] {
+            let parallel = Normalisation.parallelZScoreNormalised(values, workers: workers)
+            XCTAssertEqual(parallel.count, serial.count)
+            for (actual, expected) in zip(parallel, serial) {
+                XCTAssertEqual(actual, expected, accuracy: 1e-9, "workers: \(workers)")
+            }
+        }
+        // Deterministic for a fixed worker count.
+        XCTAssertEqual(
+            Normalisation.parallelZScoreNormalised(values, workers: 4),
+            Normalisation.parallelZScoreNormalised(values, workers: 4))
+    }
+
+    func test_parallelSigmoid_matchesSerialExactly() {
+        let values = largeSample()
+        let serial = values.map { Normalisation.sigmoid(number: $0) }
+        for workers in [0, 1, 3] {
+            XCTAssertEqual(
+                Normalisation.parallelSigmoid(values, workers: workers),
+                serial, "workers: \(workers)")
+        }
+        XCTAssertEqual(Normalisation.parallelSigmoid([]), [])
+        XCTAssertEqual(Normalisation.parallelSigmoid([0]), [0.5])
+    }
+
+    func test_parallelCollections_edgeCases() {
+        // Below the threshold and empty: same contract as serial.
+        XCTAssertEqual(Normalisation.parallelMinMaxNormalised([]), [])
+        XCTAssertEqual(Normalisation.parallelZScoreNormalised([]), [])
+        XCTAssertEqual(Normalisation.parallelMinMaxNormalised([60, 10]), [1, 0])
+        // Constant and non-finite collections above the threshold.
+        let constant = [Double](repeating: 7, count: 50_000)
+        XCTAssertTrue(Normalisation.parallelMinMaxNormalised(constant).allSatisfy(\.isNaN))
+        XCTAssertTrue(Normalisation.parallelZScoreNormalised(constant).allSatisfy(\.isNaN))
+        var poisoned = largeSample(count: 50_000)
+        poisoned[49_999] = .nan // in the last chunk
+        XCTAssertTrue(Normalisation.parallelMinMaxNormalised(poisoned).allSatisfy(\.isNaN))
+        XCTAssertTrue(Normalisation.parallelZScoreNormalised(poisoned).allSatisfy(\.isNaN))
+        poisoned[49_999] = .infinity
+        XCTAssertTrue(Normalisation.parallelZScoreNormalised(poisoned).allSatisfy(\.isNaN))
+        // Extreme magnitudes overflow the chunk sums and fall back to the
+        // serial Welford path: constant stays NaN, spread stays finite.
+        let hugeConstant = [Double](repeating: 1e308, count: 50_000)
+        XCTAssertTrue(Normalisation.parallelZScoreNormalised(hugeConstant).allSatisfy(\.isNaN))
+        XCTAssertTrue(Normalisation.zScoreNormalised(hugeConstant).allSatisfy(\.isNaN))
+    }
 }
 
 fileprivate extension String.StringInterpolation {
