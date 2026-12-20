@@ -37,7 +37,7 @@ jobs:
             '<link rel="canonical" href="documentation/swiftnormalisation/">' \
             '<a href="documentation/swiftnormalisation/">SwiftNormalisation documentation</a>' \
             > /tmp/site/index.html
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: /tmp/site
       - id: deploy
