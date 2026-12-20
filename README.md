@@ -11,7 +11,11 @@ softsign, arctan), logarithmic scaling, robust/winsorised/rank/quantile
 normalisation, L1/L2/max-abs/decimal scaling, softmax, Box-Cox and
 Yeo-Johnson power transforms, batch/layer normalisation, fitted
 scalers, streaming statistics, grouped/matrix normalisation and
-configurable variants (parameters, `NaN` policies, execution). Every
+configurable variants (parameters, `NaN` policies, execution), shaped
+and piecewise scales, cyclic wrapping (angles/hue), distribution
+functions (normal CDF/probit, empirical CDF, quantile mapping),
+histogram equalisation, audio peak/RMS levels, sparsemax and the
+group/instance/RMS ML norms. Every
 method has an explicit, tested contract for the awkward inputs (degenerate ranges, infinities, `NaN`), so nothing
 silently clamps, divides by zero, or invents a value.
 
@@ -47,6 +51,15 @@ Normalisation.scaleFrom0To100(number: 90, measureRange: 80...100) // 50
 | Data arrives as a stream | `OnlineStatistics` / `ExponentialMovingAverage` / `StreamingQuantile` | Constant memory, mergeable shards |
 | Each group/column separately | `minMaxNormalisedByGroup` / `…Columns` | Per-group statistics, order preserved |
 | Missing values in the data | `nanPolicy: .ignore / .imputeMean / .imputeMedian` | Explicit, never silent |
+| Animation/easing progress, colour ramps | `smoothstep` / `gammaScale` / `piecewiseLinearScale` | Shaped 0...1, multi-stop mapping |
+| Angles, hue, phase (cyclic) | `normalisedAngleDegrees` / `signedAngleDegrees` / `cyclicDifference` | Wrapped to [0, 360) or [-180, 180) |
+| Probability of a value / percentile → z | `normalCDF` / `probit` / `empiricalCDF` | Cumulative probability and back |
+| Match another distribution's shape | `quantileMapped(toReference:)` / `QuantileScaler` | Same ranks, reference values |
+| Image contrast | `histogramEqualised` / `contrastStretched` | Levels spread by rank / percentile stretch |
+| Audio levels | `peakNormalised` / `rmsNormalised(_:targetRMS:)` | Headroom peak, or loudness RMS |
+| Sparse probabilities | `sparsemax` / `probabilityNormalised` | Exact zeros; weights summing to 1 |
+| Transformer/vision norms | `rmsNormalisedRows` / `groupNormalised` / `instanceNormalised` | No centring / per group / per channel |
+| Rebase a series (index numbers) | `indexed` | Base element reads 100 |
 
 ```mermaid
 flowchart TD
@@ -154,6 +167,38 @@ Normalisation.logarithmicScale(number: 10, minMeasure: 1, maxMeasure: 1000, minS
 Normalisation.logarithmicScale(number: 100, minMeasure: 1, maxMeasure: 1000, minScale: 0, maxScale: 1) // ≈ 0.667
 ```
 
+## Shaped and piecewise scales
+
+Progress is rarely linear. `smoothstep`/`smootherstep` ease in and out
+(zero slope at the ends), `gammaScale` spends the range near one end,
+and `piecewiseLinearScale` maps through arbitrary stops — colour ramps,
+calibration curves, multi-segment gauges:
+
+![linear, smoothstep, gamma and piecewise shaped scales](docs/assets/shaped-scales.svg)
+
+```swift
+Normalisation.smoothstep(number: 5, from: 0, to: 10)        // 0.5, flat at both ends
+Normalisation.gammaScale(number: 5, from: 0, to: 10, gamma: 2.2) // ≈ 0.217
+Normalisation.piecewiseLinearScale(number: 15,
+    stops: [(0, 0), (10, 100), (20, 120)])                  // 110
+Normalisation.scaleToMinus1To1(number: 15, from: 10, to: 20) // 0
+```
+
+## Cyclic quantities: angles, hue, phase
+
+Angles do not extrapolate, they wrap. `normalisedAngleDegrees` lands in
+`[0, 360)`, `signedAngleDegrees` in `[-180, 180)`, and
+`cyclicDifference` gives the shortest signed turn:
+
+![angle wrapping to [0, 360) and signed [-180, 180)](docs/assets/wrapped-angle.svg)
+
+```swift
+Normalisation.normalisedAngleDegrees(370)   // 10
+Normalisation.signedAngleDegrees(270)       // -90
+Normalisation.cyclicDifference(from: 350, to: 10, period: 360) // +20, not -340
+Normalisation.wrapped(number: 1.25, period: 1)                 // 0.25 (phase/hue)
+```
+
 ## Whole collections
 
 ```swift
@@ -191,6 +236,43 @@ Normalisation.quantileNormalisedToNormal([10, 20, 30])     // ≈ [-0.967, 0, 0.
 Normalisation.quantile([1, 2, 3, 4], probability: 0.5)     // 2.5 (median)
 ```
 
+Ranks forget magnitudes entirely — `100` is just "the largest":
+
+![rank and quantile-to-normal reshaping of a skewed collection](docs/assets/rank-quantile-shape.svg)
+
+### Distribution functions and matching
+
+`normalCDF` turns a value into a cumulative probability, `probit` turns
+a percentile back into a z-score, `empiricalCDF` does the same against
+samples, and `quantileMapped` gives data another distribution's shape
+(histogram matching). `QuantileScaler` fits that mapping once:
+
+![normal CDF, empirical CDF steps and the probit point](docs/assets/distribution-mapping.svg)
+
+```swift
+Normalisation.normalCDF(number: 1.96)                 // ≈ 0.975
+Normalisation.probit(probability: 0.975)              // ≈ 1.96
+Normalisation.empiricalCDF([1, 2, 3, 4], at: 2.5)     // 0.5
+Normalisation.quantileMapped([10, 20, 30], toReference: [0, 100])
+// ≈ [16.7, 50, 83.3] — same ranks, reference shape
+let quantileScaler = QuantileScaler(fitting: training)!
+quantileScaler.transform(25)                          // uniform 0...1 by rank
+quantileScaler.transformToNormal(25)                  // normal score
+```
+
+### Images and audio
+
+![histogram equalisation spreading a dark image over all levels](docs/assets/histogram-equalisation.svg)
+
+```swift
+Normalisation.histogramEqualised(pixels)              // levels 0...255 by rank
+Normalisation.contrastStretched(pixels)               // 2%/98% percentile stretch
+Normalisation.peakNormalised(samples, targetPeak: 0.89) // headroom
+Normalisation.rmsNormalised(samples, targetRMS: 0.5)    // loudness
+```
+
+![peak vs RMS audio level normalisation](docs/assets/audio-levels.svg)
+
 ## Soft clamps, vectors and softmax
 
 Besides `sigmoid`, there are `tanh` and `softsign` into `(-1, 1)` and
@@ -212,7 +294,16 @@ Normalisation.l2Normalised([3, 4])            // [0.6, 0.8]
 Normalisation.maxAbsNormalised([-250, 50])    // [-1, 0.2]
 Normalisation.decimalScaled([-250, 50])       // [-0.25, 0.05]
 Normalisation.softmax([1, 2, 3])              // ≈ [0.090, 0.245, 0.665]
+Normalisation.sparsemax([2, 0, 0])            // [1, 0, 0] — exact zeros
+Normalisation.probabilityNormalised([1, 3])   // [0.25, 0.75]
+Normalisation.signedLog1p(number: -9)         // ≈ -2.303, sign kept
+Normalisation.indexed([50, 75, 25])           // [100, 150, 50] rebased
 ```
+
+Temperature is the softmax knob — low sharpens towards argmax, high
+flattens towards uniform; `sparsemax` goes further and zeroes the tail:
+
+![softmax at three temperatures and sparsemax](docs/assets/softmax-temperature.svg)
 
 ## Power transforms and ML norms
 
@@ -229,6 +320,10 @@ Normalisation.boxCoxNormalised([1, 4, 9], lambda: 0.5)   // [0, 2, 4]
 Normalisation.yeoJohnson(number: -3, lambda: 2)          // ≈ -1.386
 Normalisation.layerNormalised([[1, 3], [3, 5]], epsilon: 0) // [[-1, 1], [-1, 1]]
 Normalisation.batchNormalised([[1, 3], [3, 5]], epsilon: 0) // [[-1, -1], [1, 1]]
+Normalisation.rmsNormalisedRows([[3, 4]], epsilon: 0)       // ≈ [[0.849, 1.131]] RMSNorm
+Normalisation.groupNormalised([[1, 3, 10, 20]], groups: 2, epsilon: 0) // [[-1, 1, -1, 1]]
+Normalisation.instanceNormalised(rows)                      // per channel
+Normalisation.clippedZScoreNormalised(values, limit: 3)     // outliers capped at ±3 sd
 ```
 
 ## Configuration and variants
@@ -275,6 +370,8 @@ Normalisation.minMaxNormalised([0, 5, .nan, 10], nanPolicy: .imputeMedian) // [0
 Normalisation.imputed([1, .nan, 3], policy: .imputeMean)                   // [1, 2, 3]
 ```
 
+![NaN policies: ignore, impute, propagate](docs/assets/nan-policy.svg)
+
 ### Fit once, transform many times
 
 Fitted scalers remember the training statistics and apply them to new
@@ -287,6 +384,8 @@ scaler.transform(90)                             // RobustScaler, MaxAbsScaler
 scaler.transform(110)                            // 1.5 — honestly above range
 scaler.inverseTransform(0.5)                     // 90
 ```
+
+![fitted scaler extrapolating honestly beyond the training range](docs/assets/fitted-scaler.svg)
 
 ### Streaming, groups and matrices
 
@@ -307,6 +406,13 @@ Normalisation.minMaxNormalisedByGroup([0, 10, 100, 200], by: ["a", "a", "b", "b"
 Normalisation.zScoreNormalisedColumns([[1, 10], [3, 20]])                          // [[-1, -1], [1, 1]]
 Normalisation.normaliseRows(rows, using: Normalisation.robustNormalised)
 ```
+
+![exponential moving average following a stream](docs/assets/streaming-ema.svg)
+
+Per-column normalisation is what makes features on wildly different
+scales (age vs income) comparable — each column gets its own statistics:
+
+![per-column min-max normalisation heatmap](docs/assets/groups-columns.svg)
 
 ### Inverses, in-place, Float/SIMD, execution
 
@@ -408,6 +514,13 @@ And for the other methods:
   bounds; anything else (or a degenerate measure range) is `NaN`. A
   degenerate scale range still gives that constant. The result is not
   clamped, and does not depend on the logarithm base.
+- Piecewise stops must be finite with strictly increasing inputs;
+  `gammaScale` needs positive finite gamma; wrapping needs a positive
+  finite period and a finite number. `probit` is defined only on the
+  open interval `(0, 1)`. `probabilityNormalised` rejects negative or
+  all-zero weights; `sparsemax` always sums to 1 with exact zeros.
+  Peak/RMS targets must be positive and finite; the zero signal stays
+  zero. `indexed` needs a non-zero finite base element.
 - Robust normalisation needs a positive IQR; winsorising needs
   `0 <= lowerQuantile <= upperQuantile <= 1`; rank/quantile ties share
   average ranks, a constant collection ranks `0.5` (uniform) / `0`

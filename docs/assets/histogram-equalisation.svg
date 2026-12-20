@@ -1,0 +1,33 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='640' height='380' viewBox='0 0 640 380' role='img' aria-label='Histogram equalisation spreads a dark image over all levels'>
+<title>Histogram equalisation spreads a dark image over all levels</title>
+<text x='320.0' y='20' text-anchor='middle' font-size='14' font-weight='600' fill='#8b949e' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>Histogram equalisation spreads a dark image over all levels</text>
+<line x1='56' y1='336.0' x2='624' y2='336.0' stroke='#8b949e' stroke-opacity='0.25'/><text x='50' y='340.0' text-anchor='end' font-size='11' fill='#8b949e' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>0</text>
+<line x1='56' y1='207.3' x2='624' y2='207.3' stroke='#8b949e' stroke-opacity='0.25'/><text x='50' y='211.3' text-anchor='end' font-size='11' fill='#8b949e' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>0.5</text>
+<line x1='56' y1='78.6' x2='624' y2='78.6' stroke='#8b949e' stroke-opacity='0.25'/><text x='50' y='82.6' text-anchor='end' font-size='11' fill='#8b949e' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>1</text>
+<line x1='64' y1='40' x2='84' y2='40' stroke='#2f81f7' stroke-width='10'/><text x='89' y='44' font-size='11' fill='#8b949e' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>share of pixels</text>
+<line x1='203' y1='40' x2='223' y2='40' stroke='#f0883e' stroke-width='10'/><text x='228' y='44' font-size='11' fill='#8b949e' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>equalised level</text>
+<rect x='64.2' y='227.9' width='24.3' height='108.1' fill='#2f81f7'/><text x='76.3' y='222.9' text-anchor='middle' font-size='10' fill='#8b949e' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>0.42</text>
+<rect x='91.5' y='227.9' width='24.3' height='108.1' fill='#f0883e'/><text x='103.7' y='222.9' text-anchor='middle' font-size='10' fill='#8b949e' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>0.42</text>
+<text x='91.5' y='352' text-anchor='middle' font-size='11' fill='#8b949e' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>0-31</text>
+<rect x='135.2' y='263.9' width='24.3' height='72.1' fill='#2f81f7'/><text x='147.3' y='258.9' text-anchor='middle' font-size='10' fill='#8b949e' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>0.28</text>
+<rect x='162.5' y='155.8' width='24.3' height='180.2' fill='#f0883e'/><text x='174.7' y='150.8' text-anchor='middle' font-size='10' fill='#8b949e' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>0.70</text>
+<text x='162.5' y='352' text-anchor='middle' font-size='11' fill='#8b949e' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>32-63</text>
+<rect x='206.2' y='300.0' width='24.3' height='36.0' fill='#2f81f7'/><text x='218.3' y='295.0' text-anchor='middle' font-size='10' fill='#8b949e' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>0.14</text>
+<rect x='233.5' y='119.8' width='24.3' height='216.2' fill='#f0883e'/><text x='245.7' y='114.8' text-anchor='middle' font-size='10' fill='#8b949e' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>0.84</text>
+<text x='233.5' y='352' text-anchor='middle' font-size='11' fill='#8b949e' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>64-95</text>
+<rect x='277.2' y='315.4' width='24.3' height='20.6' fill='#2f81f7'/><text x='289.3' y='310.4' text-anchor='middle' font-size='10' fill='#8b949e' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>0.08</text>
+<rect x='304.5' y='99.2' width='24.3' height='236.8' fill='#f0883e'/><text x='316.7' y='94.2' text-anchor='middle' font-size='10' fill='#8b949e' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>0.92</text>
+<text x='304.5' y='352' text-anchor='middle' font-size='11' fill='#8b949e' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>96-127</text>
+<rect x='348.2' y='325.7' width='24.3' height='10.3' fill='#2f81f7'/><text x='360.3' y='320.7' text-anchor='middle' font-size='10' fill='#8b949e' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>0.04</text>
+<rect x='375.5' y='88.9' width='24.3' height='247.1' fill='#f0883e'/><text x='387.7' y='83.9' text-anchor='middle' font-size='10' fill='#8b949e' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>0.96</text>
+<text x='375.5' y='352' text-anchor='middle' font-size='11' fill='#8b949e' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>128-159</text>
+<rect x='419.2' y='330.9' width='24.3' height='5.1' fill='#2f81f7'/><text x='431.3' y='325.9' text-anchor='middle' font-size='10' fill='#8b949e' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>0.02</text>
+<rect x='446.5' y='83.7' width='24.3' height='252.3' fill='#f0883e'/><text x='458.7' y='78.7' text-anchor='middle' font-size='10' fill='#8b949e' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>0.98</text>
+<text x='446.5' y='352' text-anchor='middle' font-size='11' fill='#8b949e' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>160-191</text>
+<rect x='490.2' y='333.4' width='24.3' height='2.6' fill='#2f81f7'/><text x='502.3' y='328.4' text-anchor='middle' font-size='10' fill='#8b949e' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>0.01</text>
+<rect x='517.5' y='81.2' width='24.3' height='254.8' fill='#f0883e'/><text x='529.7' y='76.2' text-anchor='middle' font-size='10' fill='#8b949e' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>0.99</text>
+<text x='517.5' y='352' text-anchor='middle' font-size='11' fill='#8b949e' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>192-223</text>
+<rect x='561.2' y='333.4' width='24.3' height='2.6' fill='#2f81f7'/><text x='573.3' y='328.4' text-anchor='middle' font-size='10' fill='#8b949e' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>0.01</text>
+<rect x='588.5' y='78.6' width='24.3' height='257.4' fill='#f0883e'/><text x='600.7' y='73.6' text-anchor='middle' font-size='10' fill='#8b949e' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>1.00</text>
+<text x='588.5' y='352' text-anchor='middle' font-size='11' fill='#8b949e' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>224-255</text>
+<line x1='56' y1='336.0' x2='624' y2='336.0' stroke='#8b949e'/><text x='340.0' y='374' text-anchor='middle' font-size='12' fill='#8b949e' font-family='-apple-system, Segoe UI, Helvetica, Arial, sans-serif'>brightness bin</text></svg>
