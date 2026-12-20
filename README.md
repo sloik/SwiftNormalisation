@@ -47,6 +47,7 @@ Normalisation.scaleFrom0To100(number: 90, measureRange: 80...100) // 50
 | Straighten a skewed distribution | `boxCoxNormalised` / `yeoJohnsonNormalised` | Power transform (Yeo-Johnson allows ≤ 0) |
 | ML rows / feature columns | `layerNormalised` / `batchNormalised` | Per-row / per-column mean-variance norm |
 | A large dataset (≳ 100k elements), fast | `parallel…` variants | Same contracts, computed across threads |
+| Memory is the constraint, or data streams | `…InPlace` / `MemoryStrategy` / `StreamingNormaliser` | Zero extra, chunk-bounded, or constant memory — see below |
 | Fit on training data, apply to new data | `MinMaxScaler` / `StandardScaler` / `RobustScaler` / `MaxAbsScaler` | Training statistics, with `inverseTransform` |
 | Data arrives as a stream | `OnlineStatistics` / `ExponentialMovingAverage` / `StreamingQuantile` | Constant memory, mergeable shards |
 | Each group/column separately | `minMaxNormalisedByGroup` / `…Columns` | Per-group statistics, order preserved |
@@ -420,7 +421,9 @@ scales (age vs income) comparable — each column gets its own statistics:
 `inverseBoxCox`, `inverseYeoJohnson`, `inverseSoftsign` and
 `inverseTanh` undo their transforms. In-place variants
 (`minMaxNormaliseInPlace(&values)`, `zScore…`, `robust…`, `l1…`,
-`l2…`, `softmaxInPlace`, `sigmoidInPlace`) reuse the caller's buffer.
+`l2…`, `softmaxInPlace`, `sigmoidInPlace`) reuse the caller's buffer
+with no output allocation — see "Memory or processing?" below for
+the full memory/processing menu.
 `Float` variants carry a `Float` suffix (`scaleFloat`, `sigmoidFloat`,
 `minMaxNormalisedFloat`, `softmaxFloat`, …) so existing `Double` call
 sites never become ambiguous, and `scale`/`sigmoid` also accept
@@ -430,6 +433,81 @@ sites never become ambiguous, and `scale`/`sigmoid` also accept
 Normalisation.sigmoid(bigDataset, execution: .parallel(workers: 8, threshold: 50_000))
 Normalisation.minMaxNormalised(values, execution: .serial)
 ```
+
+## Memory or processing?
+
+Normalising is two passes (statistics, then transform), so the real
+choice is how much memory those passes may use. Every variant below
+keeps the same contracts (constant/non-finite → all `NaN`, zero vector
+stays zero, empty → empty); they differ only in allocation:
+
+| Variant | Extra bytes/element | Live total (`Double`) | Passes / notes |
+| --- | ---: | ---: | --- |
+| Allocating (`minMaxNormalised`, …) | 8 (output) | 16 B/elem | Input untouched |
+| In-place (`minMaxNormaliseInPlace(&values, execution:)`, z-score, L1/L2, softmax, sigmoid) | **0** | 8 B/elem | Overwrites your buffer; statistics first, then transform, serial or parallel chunked |
+| In-place robust | 8 (sorted scratch, freed on return) | 16 B/elem | Quantiles need a sorted copy — the one exception |
+| Streaming/chunked (`memory: .streaming(chunkSize:)`, `forEachChunk`, `transformChunksInPlace`, `ChunkedTransformer`) | one chunk (`8 × chunkSize` bytes total) | output + chunk | Working set independent of `n`; reusable buffer allocates once |
+| `StreamingNormaliser` (fit chunks, transform chunks) | **O(1)** statistics + your chunk | chunk only | For data that never fits in memory at all |
+| Fused (`fusedZScoreSigmoid`, `fusedMinMaxSigmoid`, `fusedZScoreTanh/Clamped`, generic `fused…(then:)`) | 8 allocating, **0** in-place | 16 / 8 B/elem | Normalise + follow-up in one transform pass, no intermediate array (staged is 24 B/elem live) |
+| Native `Float` (`…FloatNative`, `…FloatInPlace`) | 4 allocating, **0** in-place | 8 / 4 B/elem | Computed in `Float` throughout (the older `…Float` methods compute in `Double`) |
+| SIMD (`scale`/`sigmoid` on `SIMD8<Float>`/`SIMD4<Float>`, `linearTransformSIMDInPlace`) | 0 in-place | 8 / 4 B/elem | Same bytes, wider lanes |
+| Parallel (`execution: .parallel(workers:threshold:)`) | O(workers) partials | unchanged | Below `threshold` it runs serially; chunked reductions may differ in the last bits |
+
+```swift
+// Zero extra allocation, parallel above your threshold.
+Normalisation.minMaxNormaliseInPlace(&values,
+    execution: .parallel(workers: 8, threshold: 50_000))
+Normalisation.zScoreNormaliseInPlace(&values, execution: .serial)
+
+// Say the memory strategy explicitly.
+let a = Normalisation.minMaxNormalised(values, memory: .allocating)
+let b = Normalisation.zScoreNormalised(values,
+    memory: .streaming(chunkSize: 65_536), execution: .parallel())
+
+// Data that arrives in chunks: fit in constant memory, transform
+// each later chunk in place through a reusable buffer.
+var normaliser = StreamingNormaliser()
+for chunk in incomingChunks { normaliser.fit(chunk) }
+var transformer = ChunkedTransformer(chunkSize: 65_536)!
+for chunk in moreChunks {
+    let done = transformer.process(chunk) { buffer in
+        normaliser.transformZScoreInPlace(&buffer)
+    }
+    consume(done) // slice of the reusable buffer; copy to keep
+}
+
+// One pass instead of normalise-then-map (no intermediate array).
+Normalisation.fusedZScoreSigmoidInPlace(&values)
+Normalisation.fusedZScoreClamped(values, limit: 3)
+
+// Half the bytes, computed in Float.
+Normalisation.minMaxNormaliseFloatInPlace(&floatValues)
+let squashed = Normalisation.sigmoidFloatNative(floatValues)
+```
+
+Measured with `tools/benchmark/main.swift` (best of several runs,
+release build, 4-core Linux VM, Swift 6.2; in-place rows reset the
+buffer outside the timed region, so they measure the transform on an
+already-resident buffer, while allocating rows include the output
+allocation — ratios are the point, not absolute values):
+
+| Elements | Method | Allocating | In-place serial | In-place parallel |
+| ---: | --- | ---: | ---: | ---: |
+| 1 000 000 | min-max | 1.4 ms | 1.3 ms | 0.42 ms |
+| 1 000 000 | z-score | 1.8 ms | 0.72 ms | 0.32 ms |
+| 10 000 000 | min-max | 57 ms | 14 ms | 5.4 ms |
+| 10 000 000 | z-score | 61 ms | 7.8 ms | 5.0 ms |
+
+At 10M elements: streaming min-max in 64k chunks costs the same
+57 ms as allocating (the output array dominates), while transforming
+pre-fitted chunks through a reusable buffer takes 18 ms with a
+512 KiB working set. Fusing pays where an intermediate would:
+staged `sigmoid(zScoreNormalised)` is 296 ms, `fusedZScoreSigmoid`
+263 ms, fused in-place 215 ms. Native `Float` min-max is 38 ms vs
+57 ms for `Double` (half the bandwidth), but native `Float` sigmoid
+is *slower* on this platform (322 ms vs 241 ms — scalar `expf` does
+not vectorise here), so `Float` buys memory first and speed only for
+the linear methods.
 
 ## Performance: large collections, many threads
 
@@ -483,7 +561,7 @@ with cores. Reproduce with:
 
 ```sh
 swiftc -O -o /tmp/normalisation-benchmark \
-    Sources/SwiftNormalisation/SwiftNormalisation.swift \
+    Sources/SwiftNormalisation/*.swift \
     tools/benchmark/main.swift
 /tmp/normalisation-benchmark
 ```

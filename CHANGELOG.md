@@ -1,5 +1,31 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Memory-aware variants (`MemoryAwareNormalisations.swift`): the
+  caller chooses memory vs processing. True in-place min-max,
+  z-score, robust (sorted scratch, documented), L1/L2, softmax and
+  sigmoid with an `execution:` parameter (zero extra allocation;
+  the existing no-execution in-place forms now delegate to the
+  serial true versions instead of allocating). `MemoryStrategy`
+  (`.allocating` / `.streaming(chunkSize:)`) on min-max/z-score,
+  `forEachChunk` / `transformChunksInPlace`, a constant-memory
+  `StreamingNormaliser` (fit chunks, transform chunks allocating or
+  in place) and a reusable-buffer `ChunkedTransformer`. Fused
+  one-pass variants (`fusedMinMaxSigmoid`, `fusedZScoreSigmoid`,
+  `fusedZScoreTanh`, `fusedZScoreClamped`, generic `fused…(then:)`,
+  allocating and in-place). Native `Float` min-max/z-score/sigmoid/
+  softmax computed in `Float` (allocating and in-place), and SIMD
+  `scale`/`sigmoid` for `SIMD8<Float>`/`SIMD4<Float>` plus
+  `linearTransformSIMDInPlace` for `Double`/`Float`. Same contracts
+  throughout: constant/non-finite → all `NaN`, zero vector stays
+  zero, empty → empty.
+- Benchmark rows for in-place, streaming/chunked, fused-vs-staged
+  and native-`Float`; README "Memory or processing?" section with
+  bytes-per-element table and measured numbers.
+
 ## 1.1.0 — 2026-12-20
 
 Everything since `1.0.0` (2023): a large API expansion, with the
