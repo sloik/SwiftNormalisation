@@ -568,27 +568,33 @@ extension Normalisation {
     // MARK: - In-place variants
 
     /// In-place versions of the collection methods, for callers who
-    /// own the buffer and want to avoid a second allocation.
+    /// own the buffer and want to avoid a second allocation. These
+    /// are the serial forms of the true in-place variants in
+    /// `MemoryAwareNormalisations.swift` — they overwrite the
+    /// caller's buffer without allocating an output array (robust
+    /// still uses a sorted scratch copy; see there). Pass an
+    /// ``Execution`` to the `…InPlace(_:execution:)` forms for the
+    /// parallel chunked versions.
     public static func minMaxNormaliseInPlace(_ values: inout [Double]) {
-        values = minMaxNormalised(values)
+        minMaxNormaliseInPlace(&values, execution: .serial)
     }
     public static func zScoreNormaliseInPlace(_ values: inout [Double]) {
-        values = zScoreNormalised(values)
+        zScoreNormaliseInPlace(&values, execution: .serial)
     }
     public static func robustNormaliseInPlace(_ values: inout [Double]) {
-        values = robustNormalised(values)
+        robustNormaliseInPlace(&values, execution: .serial)
     }
     public static func l1NormaliseInPlace(_ values: inout [Double]) {
-        values = l1Normalised(values)
+        l1NormaliseInPlace(&values, execution: .serial)
     }
     public static func l2NormaliseInPlace(_ values: inout [Double]) {
-        values = l2Normalised(values)
+        l2NormaliseInPlace(&values, execution: .serial)
     }
     public static func softmaxInPlace(_ values: inout [Double]) {
-        values = softmax(values)
+        softmaxInPlace(&values, execution: .serial)
     }
     public static func sigmoidInPlace(_ values: inout [Double]) {
-        for index in values.indices { values[index] = sigmoid(number: values[index]) }
+        sigmoidInPlace(&values, execution: .serial)
     }
 
     // MARK: - Execution-configured variants
